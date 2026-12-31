@@ -1,5 +1,7 @@
 # Tocaí
 
+*by HTR*
+
 Baixa músicas e playlists do YouTube para o PC já com nome, artista, álbum, número da faixa, ano e capa gravados no arquivo.
 
 ## Como usar
