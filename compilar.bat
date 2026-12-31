@@ -1,6 +1,6 @@
 @echo off
 setlocal
-title Compilar Vitrola
+title Compilar Tocai
 cd /d "%~dp0"
 
 where python >nul 2>nul
@@ -26,19 +26,19 @@ if not exist bin\qjs.exe (
 )
 
 echo [3/4] Compilando...
-build\py\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --log-level WARN --name Vitrola --icon vitrola.ico --add-data "vitrola.html;." --add-data "LICENSE;." --add-data "licencas;licencas" --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin" --add-binary "bin\qjs.exe;bin" --collect-all yt_dlp_ejs vitrola.py
+build\py\Scripts\python -m PyInstaller --noconfirm --onefile --windowed --log-level WARN --name Tocai --icon tocai.ico --add-data "tocai.html;." --add-data "LICENSE;." --add-data "licencas;licencas" --add-binary "bin\ffmpeg.exe;bin" --add-binary "bin\ffprobe.exe;bin" --add-binary "bin\qjs.exe;bin" --collect-all yt_dlp_ejs tocai.py
 if errorlevel 1 goto falhou
 
 echo [4/4] Testando o executavel...
 del build\teste.txt 2>nul
-start "" /wait dist\Vitrola.exe --autoteste "%CD%\build\teste.txt"
+start "" /wait dist\Tocai.exe --autoteste "%CD%\build\teste.txt"
 if not exist build\teste.txt (
-  echo O executavel nao passou no teste. Veja %LOCALAPPDATA%\Vitrola\vitrola.log
+  echo O executavel nao passou no teste. Veja %LOCALAPPDATA%\Tocai\tocai.log
   goto falhou
 )
 type build\teste.txt
 echo.
-echo Pronto! O Vitrola.exe esta na pasta dist.
+echo Pronto! O Tocai.exe esta na pasta dist.
 explorer dist
 pause
 exit /b 0

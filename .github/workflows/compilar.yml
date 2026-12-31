@@ -1,4 +1,4 @@
-name: Compilar Vitrola.exe
+name: Compilar Tocai.exe
 
 on:
   push:
@@ -36,28 +36,28 @@ jobs:
 
       - name: Compilar
         run: >
-          pyinstaller --noconfirm --onefile --windowed --name Vitrola --icon vitrola.ico
-          --add-data "vitrola.html;." --add-data "LICENSE;." --add-data "licencas;licencas"
+          pyinstaller --noconfirm --onefile --windowed --name Tocai --icon tocai.ico
+          --add-data "tocai.html;." --add-data "LICENSE;." --add-data "licencas;licencas"
           --add-binary "bin/ffmpeg.exe;bin" --add-binary "bin/ffprobe.exe;bin" --add-binary "bin/qjs.exe;bin"
-          --collect-all yt_dlp_ejs vitrola.py
+          --collect-all yt_dlp_ejs tocai.py
 
       - name: Testar o executavel
         run: |
           $env:PATH = "C:\Windows\System32;C:\Windows"
           $saida = "$env:RUNNER_TEMP\teste.txt"
-          $p = Start-Process dist\Vitrola.exe -ArgumentList "--autoteste", $saida -PassThru
+          $p = Start-Process dist\Tocai.exe -ArgumentList "--autoteste", $saida -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "O executavel travou" }
-          if (Test-Path $saida) { Get-Content $saida } else { Get-Content "$env:LOCALAPPDATA\Vitrola\vitrola.log" -ErrorAction SilentlyContinue; throw "Autoteste falhou" }
-          "{0:N0} MB" -f ((Get-Item dist\Vitrola.exe).Length / 1MB)
+          if (Test-Path $saida) { Get-Content $saida } else { Get-Content "$env:LOCALAPPDATA\Tocai\tocai.log" -ErrorAction SilentlyContinue; throw "Autoteste falhou" }
+          "{0:N0} MB" -f ((Get-Item dist\Tocai.exe).Length / 1MB)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Vitrola
-          path: dist/Vitrola.exe
+          name: Tocai
+          path: dist/Tocai.exe
 
       - name: Publicar versao
         run: |
-          $v = "v" + (Select-String -Path vitrola.py -Pattern '^VERSAO = "(.+)"').Matches[0].Groups[1].Value
+          $v = "v" + (Select-String -Path tocai.py -Pattern '^VERSAO = "(.+)"').Matches[0].Groups[1].Value
           gh release view $v *> $null
-          if ($LASTEXITCODE -eq 0) { gh release upload $v dist/Vitrola.exe --clobber }
-          else { gh release create $v dist/Vitrola.exe --title "Vitrola $v" --notes "Baixe o Vitrola.exe e abra com dois cliques." }
+          if ($LASTEXITCODE -eq 0) { gh release upload $v dist/Tocai.exe --clobber }
+          else { gh release create $v dist/Tocai.exe --title "Tocai $v" --notes "Baixe o Tocai.exe e abra com dois cliques." }

@@ -1,20 +1,20 @@
-# Vitrola
+# Tocaí
 
 Baixa músicas e playlists do YouTube para o PC já com nome, artista, álbum, número da faixa, ano e capa gravados no arquivo.
 
 ## Como usar
 
-1. Baixe o `Vitrola.exe` em **Releases** e abra com dois cliques. Não precisa instalar nada.
+1. Baixe o `Tocai.exe` em **Releases** e abra com dois cliques. Não precisa instalar nada.
 2. Cole o link de uma música ou playlist.
 3. Confira a lista, corrija o que quiser e clique em **Baixar**.
 
-As músicas vão para `Músicas\Vitrola\Artista - Álbum`. Dá para trocar a pasta na própria janela.
+As músicas vão para `Músicas\Tocai\Artista - Álbum`. Dá para trocar a pasta na própria janela.
 
 O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital paga.
 
 ## Como funciona
 
-- O álbum, a ordem das faixas e a capa são conferidos no iTunes e no Deezer. Se o disco não estiver lá, a Vitrola usa os dados e a miniatura do YouTube.
+- O álbum, a ordem das faixas e a capa são conferidos no iTunes e no Deezer. Se o disco não estiver lá, o Tocaí usa os dados e a miniatura do YouTube.
 - Faixas que faltam na playlist, ou que não são do disco oficial, aparecem marcadas na lista.
 - MP3 em 192 kbps ou vídeo em MP4.
 
@@ -24,16 +24,16 @@ Precisa de Python 3.11 ou mais novo e do ffmpeg.
 
 ```
 pip install -r requirements.txt
-python vitrola.py
+python tocai.py
 ```
 
 ## Gerar o executável
 
-No Windows, dê dois cliques em `compilar.bat`. O `Vitrola.exe` sai na pasta `dist`. O GitHub também compila sozinho, em **Actions**.
+No Windows, dê dois cliques em `compilar.bat`. O `Tocai.exe` sai na pasta `dist`. O GitHub também compila sozinho, em **Actions**.
 
 ## Parou de baixar?
 
-O YouTube muda com frequência e o yt-dlp precisa acompanhar. Em **Actions**, rode **Compilar Vitrola.exe** de novo, ou use o `compilar.bat`: o executável sai com a versão mais nova.
+O YouTube muda com frequência e o yt-dlp precisa acompanhar. Em **Actions**, rode **Compilar Tocai.exe** de novo, ou use o `compilar.bat`: o executável sai com a versão mais nova.
 
 ## Uso responsável
 

@@ -1,4 +1,4 @@
-"""Vitrola: janela para baixar musicas do YouTube ja com nome, album e capa.
+"""Tocai: janela para baixar musicas do YouTube ja com nome, album e capa.
 
 Usa o yt-dlp. As opcoes de download seguem o projeto
 Download-Simply-Videos-From-YouTube, de Pierre-Henry Soria (licenca MIT).
@@ -31,12 +31,13 @@ from yt_dlp.utils import DownloadCancelled, sanitize_filename
 
 EXECUTAVEL = getattr(sys, "frozen", False)
 RECURSOS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-DADOS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "Vitrola"
+DADOS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "Tocai"
 DADOS.mkdir(parents=True, exist_ok=True)
 # O executavel leva o ffmpeg e o motor de JavaScript dentro da pasta "bin".
 os.environ["PATH"] = str(RECURSOS / "bin") + os.pathsep + os.environ.get("PATH", "")
 
 SIMULTANEAS, MAX_RETRIES = 3, 3
+CORES = ("azul", "rosa", "roxo", "grafite")
 CONFIG = DADOS / "config.json"
 TOKEN = secrets.token_urlsafe(24)
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -44,10 +45,10 @@ HOSTS_YT = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.co
 MAX_CORPO = 16 * 1024 * 1024
 VERSAO = "1.0.0"
 logging.basicConfig(
-    filename=DADOS / "vitrola.log", encoding="utf-8", level=logging.INFO,
+    filename=DADOS / "tocai.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
 )
-log = logging.getLogger("vitrola")
+log = logging.getLogger("tocai")
 
 
 class ErroAmigavel(Exception):
@@ -295,9 +296,13 @@ class App:
         self.fase = "vazio"  # vazio, lendo, pronto, baixando, fim
         self.erro = ""
         self.pasta_final = None
-        self.pasta = str(Path.home() / "Music" / "Vitrola")
+        self.pasta = str(Path.home() / "Music" / "Tocai")
+        self.cor = "azul"
         try:
-            salva = json.loads(CONFIG.read_text("utf-8")).get("pasta", "")
+            config = json.loads(CONFIG.read_text("utf-8"))
+            if config.get("cor") in CORES:
+                self.cor = config["cor"]
+            salva = config.get("pasta", "")
             if salva and Path(salva).is_dir():
                 self.pasta = salva
         except (OSError, ValueError):
@@ -306,7 +311,7 @@ class App:
     def estado(self):
         with self.trava:
             return {"fase": self.fase, "erro": self.erro, "versao": self.versao, "disco": self.disco,
-                    "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta,
+                    "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta, "cor": self.cor,
                     "ffmpeg": bool(shutil.which("ffmpeg"))}
 
     def por_capa(self, dados):
@@ -397,7 +402,7 @@ class App:
             if self.fase not in ("pronto", "fim") or not self.disco:
                 raise ErroAmigavel("Cole um link primeiro.")
             if not shutil.which("ffmpeg"):
-                raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra a Vitrola de novo.")
+                raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra o Tocaí de novo.")
             for campo in ("album", "artista", "ano"):
                 self.disco[campo] = str(pedido.get(campo, "")).strip()[:200]
             por_i = {f["i"]: f for f in self.disco["faixas"]}
@@ -430,7 +435,7 @@ class App:
         threading.Thread(target=self._baixar, args=(fila, video, destino), daemon=True).start()
 
     def _baixar(self, fila, video, destino):
-        temp = destino / ".vitrola-temp"
+        temp = destino / ".tocai-temp"
         try:
             temp.mkdir(exist_ok=True)
             with ThreadPoolExecutor(SIMULTANEAS) as ex:
@@ -535,7 +540,17 @@ class App:
         if nova and Path(nova).is_dir():
             with self.trava:
                 self.pasta = str(Path(nova))
-            CONFIG.write_text(json.dumps({"pasta": self.pasta}, ensure_ascii=False), "utf-8")
+            self.salvar_config()
+
+    def salvar_config(self):
+        CONFIG.write_text(json.dumps({"pasta": self.pasta, "cor": self.cor}, ensure_ascii=False), "utf-8")
+
+    def pintar(self, cor):
+        if cor not in CORES:
+            raise ErroAmigavel("Essa cor não existe.")
+        with self.trava:
+            self.cor = cor
+        self.salvar_config()
 
     def abrir_pasta(self):
         alvo = self.pasta_final if self.pasta_final and self.pasta_final.is_dir() else Path(self.pasta)
@@ -578,7 +593,7 @@ class Rotas(BaseHTTPRequestHandler):
     def do_GET(self):
         rota = self.liberado()
         if rota == "/":
-            self.responder(200, (RECURSOS / "vitrola.html").read_bytes(), "text/html; charset=utf-8")
+            self.responder(200, (RECURSOS / "tocai.html").read_bytes(), "text/html; charset=utf-8")
         elif rota == "/estado":
             app.ultima_batida, app.fechar_em = time.time(), None
             self.responder(200, app.estado())
@@ -607,6 +622,8 @@ class Rotas(BaseHTTPRequestHandler):
                 if not eh_imagem(imagem):
                     raise ErroAmigavel("Use uma imagem JPG ou PNG.")
                 app.por_capa(imagem)
+            elif rota == "/cor":
+                app.pintar(dados.get("cor"))
             elif rota == "/pasta":
                 app.escolher_pasta()
             elif rota == "/abrir":
@@ -666,7 +683,7 @@ def autoteste(saida):
     servidor = ThreadingHTTPServer(("127.0.0.1", 0), Rotas)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     with urllib.request.urlopen(f"http://127.0.0.1:{servidor.server_port}/?t={TOKEN}") as r:
-        assert b"Vitrola" in r.read()
+        assert "Tocaí".encode() in r.read()
     linhas.append("janela ok")
     Path(saida).write_text("\n".join(linhas), "utf-8")
 
@@ -700,5 +717,5 @@ if __name__ == "__main__":
         else:
             main()
     except Exception:
-        log.exception("a Vitrola parou")
+        log.exception("o Tocai parou")
         raise
