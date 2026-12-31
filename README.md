@@ -27,9 +27,13 @@ pip install -r requirements.txt
 python vitrola.py
 ```
 
+## Gerar o executável
+
+No Windows, dê dois cliques em `compilar.bat`. O `Vitrola.exe` sai na pasta `dist`. O GitHub também compila sozinho, em **Actions**.
+
 ## Parou de baixar?
 
-O YouTube muda com frequência e o yt-dlp precisa acompanhar. Em **Actions**, rode **Compilar Vitrola.exe** de novo: o executável sai com a versão mais nova.
+O YouTube muda com frequência e o yt-dlp precisa acompanhar. Em **Actions**, rode **Compilar Vitrola.exe** de novo, ou use o `compilar.bat`: o executável sai com a versão mais nova.
 
 ## Uso responsável
 
