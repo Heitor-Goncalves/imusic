@@ -22,35 +22,39 @@ button:disabled{cursor:not-allowed}
 main :focus-visible{outline-color:var(--c1)}
 
 /* aparelho */
-aside{position:relative;margin:16px 0 16px 16px;border-radius:32px;background:linear-gradient(100deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.18),0 12px 32px rgba(29,33,64,.22);color:#fff;padding:24px;display:flex;flex-direction:column;gap:20px;overflow:auto;transition:background .3s}
+aside{position:relative;margin:16px 0 16px 16px;border-radius:32px;background:linear-gradient(100deg,var(--c1),var(--c2));box-shadow:inset 0 1px 0 rgba(255,255,255,.35),inset 0 -2px 0 rgba(0,0,0,.18),0 12px 32px rgba(29,33,64,.22);color:#fff;padding:24px;display:flex;flex-direction:column;gap:16px;overflow:auto;transition:background .3s}
 header{display:flex;justify-content:space-between;align-items:center}
 h1{font-size:32px;line-height:1.2;font-weight:750;letter-spacing:-.02em}
 .cores{display:flex;margin-right:-8px}
 .cores button{width:32px;height:44px;display:grid;place-items:center;border-radius:8px}
 .cores button::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--p);border:2px solid rgba(255,255,255,.65)}
 .cores button[aria-pressed=true]::before{width:22px;height:22px;border:3px solid #fff}
+.abas label{height:40px;font-size:16px;font-weight:600}
 .tela{background:var(--claro);color:var(--tinta);border-radius:16px;padding:16px;display:grid;gap:16px;box-shadow:inset 0 2px 6px rgba(29,33,64,.28),0 1px 0 rgba(255,255,255,.3)}
 .campo{display:grid;gap:4px;min-width:0}
 .rotulo{font-weight:600;font-size:14px}
 input[type=url],.dados input{width:100%;height:44px;border:1px solid var(--borda);border-radius:8px;background:var(--papel);padding:0 12px}
 input::placeholder{color:#666C88}
 .tela :focus-visible{outline-color:var(--c1)}
-.seg{display:grid;grid-template-columns:1fr 1fr;background:var(--linha);border-radius:12px;padding:4px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--linha);border-radius:12px;padding:4px}
 .seg label{position:relative;display:grid;place-items:center;height:44px;border-radius:8px;cursor:pointer;font-size:14px}
+.seg small{display:block;font-size:12px;font-weight:400;line-height:1.2}
+.seg label span{text-align:center;line-height:1.2;font-weight:600}
 .seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
 .seg label:has(:checked){background:var(--c2);color:#fff;font-weight:600}
 .seg label:has(:focus-visible){outline:3px solid var(--c1);outline-offset:2px}
-.pasta{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.pasta{display:flex;align-items:center;gap:12px;margin:-8px 0}
+#pasta{flex:1}
 #pasta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;color:var(--apoio);font-size:14px;min-width:0}
 .texto{min-height:44px;padding:0 4px;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
 .texto:hover{text-decoration-thickness:2px}
 
 /* botao giratorio */
-.dial{position:relative;width:224px;height:224px;margin:auto auto 0;flex:none}
+.dial{position:relative;width:200px;height:200px;margin:auto auto 0;flex:none}
 .dial svg{position:absolute;inset:0;width:100%;height:100%}
 .dial line{stroke:#fff;stroke-opacity:.34;stroke-width:3;stroke-linecap:round;transition:stroke .2s,stroke-opacity .2s}
 .dial line.aceso{stroke:var(--sol);stroke-opacity:1}
-.cta{position:absolute;inset:36px;border-radius:50%;background:var(--sol);color:var(--tinta);display:grid;align-content:center;line-height:1.2;box-shadow:0 6px 16px rgba(0,0,0,.22);transition:background .15s,transform .1s}
+.cta{position:absolute;inset:32px;border-radius:50%;background:var(--sol);color:var(--tinta);display:grid;align-content:center;line-height:1.2;box-shadow:0 6px 16px rgba(0,0,0,.22);transition:background .15s,transform .1s}
 .cta b{font-size:24px;font-weight:750;letter-spacing:-.01em}
 .cta small{font-size:14px;margin-top:4px}
 .cta:hover:not(:disabled){background:var(--sol-2)}
@@ -80,7 +84,7 @@ h2{font-size:26px;line-height:1.2;letter-spacing:-.01em;font-weight:700}
 .manga img{width:100%;height:100%;object-fit:cover;display:block}
 .manga span{position:absolute;inset:auto 0 0;background:rgba(29,33,64,.9);color:#fff;font-size:14px;font-weight:600;padding:8px;opacity:0;transition:opacity .15s}
 .manga:hover span,.manga:focus-visible span{opacity:1}
-.dados{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:12px 16px}
+.dados{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,.7fr) 88px;gap:12px 16px}
 .dados .campo:first-child{grid-column:1/-1}
 .dados #album{height:52px;font-size:22px;font-weight:700}
 .nota{grid-column:1/-1;text-wrap:balance;font-size:14px;color:var(--apoio)}
@@ -98,6 +102,24 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
 .pronto .situ{color:var(--ok);font-weight:600}.erro .situ{color:var(--erro);font-weight:600}
 .barra{position:absolute;left:0;bottom:-1px;height:3px;border-radius:2px;background:var(--c1);transition:width .4s linear}
 .pronto .barra{display:none}
+.solta{border:2px dashed var(--borda);border-radius:12px;padding:16px;text-align:center;font-size:14px;color:var(--apoio);display:grid;gap:12px;text-wrap:balance}
+.solta b{color:var(--tinta);font-size:16px}
+.dois{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.sec{height:44px;border-radius:8px;border:1px solid var(--c2);color:var(--c2);font-weight:600;font-size:14px}
+.sec:hover:not(:disabled){background:var(--c2);color:#fff}
+.sec:disabled{opacity:.5}
+#cortina{position:fixed;inset:0;z-index:9;background:color-mix(in srgb,var(--c2) 92%,transparent);color:#fff;display:grid;place-content:center;text-align:center;gap:8px;pointer-events:none}
+#cortina::before{content:"";position:absolute;inset:24px;border:3px dashed var(--sol);border-radius:24px}
+.qual{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:24px}
+.qual select{font:inherit;color:inherit;height:44px;border:1px solid var(--borda);border-radius:8px;background:var(--papel);padding:0 12px;min-width:0}
+.avulsas .topo{display:none}
+.avulsas li{grid-template-columns:24px 48px minmax(0,1fr) 112px;padding:8px 0}
+#onde{font-size:14px;color:var(--apoio);max-width:68ch;margin:-4px 0 12px}
+.mini{width:48px;height:48px;border-radius:6px;background:var(--linha);object-fit:cover;display:block}
+.extras{display:grid;grid-template-columns:1fr 1fr 112px;gap:4px}
+.avulsas .nome{height:32px;font-weight:600}
+.extras input{height:32px;width:100%;min-width:0;font-size:14px;border:1px solid transparent;border-radius:8px;background:none;padding:0 8px;color:var(--apoio);text-overflow:ellipsis}
+.extras input:hover:not(:disabled),.extras input:focus{border-color:var(--linha);background:var(--papel)}
 .faltam{margin-top:16px;font-size:14px;color:var(--apoio);max-width:68ch}
 
 @media (max-width:920px){.topo{grid-template-columns:1fr}.capa{margin-bottom:24px}main{padding:24px}}
@@ -116,21 +138,27 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
     </div>
   </header>
   <div class="tela">
-    <div class="campo">
+    <div class="seg abas" role="radiogroup" aria-label="O que fazer">
+      <label><input type="radio" name="aba" value="baixar" checked>Baixar</label>
+      <label><input type="radio" name="aba" value="corrigir">Corrigir tags</label>
+    </div>
+    <div class="campo" data-aba="baixar">
       <label class="rotulo" for="link">Link do YouTube</label>
       <input id="link" type="url" inputmode="url" autocomplete="off" spellcheck="false" placeholder="Cole o link aqui" autofocus>
     </div>
-    <div class="campo" role="radiogroup" aria-labelledby="rt">
+    <div class="campo" data-aba="baixar" role="radiogroup" aria-labelledby="rt">
       <span class="rotulo" id="rt">Salvar como</span>
       <div class="seg">
-        <label><input type="radio" name="tipo" value="musica" checked>Música MP3</label>
-        <label><input type="radio" name="tipo" value="video">Vídeo MP4</label>
+        <label><input type="radio" name="tipo" value="musica" checked><span>MP3<small>música</small></span></label>
+        <label><input type="radio" name="tipo" value="video"><span>MP4<small>original</small></span></label>
+        <label><input type="radio" name="tipo" value="ipod"><span>MP4<small>para iPod</small></span></label>
       </div>
     </div>
-    <div class="campo">
-      <span class="rotulo">Pasta</span>
-      <div class="pasta"><span id="pasta"></span><button class="texto" id="trocar" type="button">Trocar</button></div>
+    <div class="solta" data-aba="corrigir" hidden>
+      <span><b>Arraste músicas ou uma pasta</b><br>para qualquer lugar da janela</span>
+      <div class="dois"><button class="sec" id="arqs" type="button">Arquivos</button><button class="sec" id="pst" type="button">Pasta</button></div>
     </div>
+    <div class="pasta"><span class="rotulo" id="rp">Pasta</span><span id="pasta"></span><button class="texto" id="trocar" type="button">Trocar</button></div>
   </div>
   <div class="dial">
     <svg id="tracos" viewBox="0 0 224 224" aria-hidden="true"></svg>
@@ -148,6 +176,7 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
     <p id="vp">Cole o link de uma música ou playlist. A lista aparece aqui para você conferir antes de baixar.</p>
   </section>
   <section id="disco" hidden>
+    <div class="qual" id="qual" hidden><label class="rotulo" for="grupo">Disco</label><select id="grupo"></select></div>
     <div class="topo">
       <div class="capa" id="palco">
         <button class="manga" id="capa" type="button" aria-label="Trocar capa"><img id="img" alt="Capa do álbum"><span>Trocar capa</span></button>
@@ -156,20 +185,26 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
       <div class="dados">
         <div class="campo"><label class="rotulo" for="album">Álbum</label><input id="album"></div>
         <div class="campo"><label class="rotulo" for="artista">Artista</label><input id="artista"></div>
+        <div class="campo"><label class="rotulo" for="genero">Gênero</label><input id="genero" list="generos" placeholder="Rock, MPB, Forró"></div>
         <div class="campo"><label class="rotulo" for="ano">Ano</label><input id="ano" inputmode="numeric" maxlength="4"></div>
         <p class="nota" id="nota"></p>
       </div>
     </div>
     <div class="cab"><h3 id="resumo" aria-live="polite"></h3><button class="texto" id="todas" type="button">Desmarcar todas</button></div>
+    <p id="onde" hidden></p>
     <ol id="lista"></ol>
     <p class="faltam" id="faltam" hidden></p>
   </section>
 </main>
+<div id="cortina" hidden><h2>Pode soltar!</h2><p>Músicas soltas ou uma pasta inteira</p></div>
+<datalist id="generos"><option>Rock<option>MPB<option>Forró<option>Samba<option>Pagode<option>Sertanejo<option>Pop<option>Rap/Hip Hop<option>Eletrônica<option>Reggae<option>Funk<option>Jazz<option>Blues<option>Metal<option>Clássica<option>Trilha sonora<option>Gospel<option>Infantil</datalist>
 
 <script>
 const $=id=>document.getElementById(id), T=new URLSearchParams(location.search).get('t');
 let S=null, versao=-1, capaV=-1, linhas=new Map(), ultimoLink='';
 const tipo=()=>document.querySelector('[name=tipo]:checked').value;
+const aba=()=>document.querySelector('[name=aba]:checked').value;
+let raizes=null, enviando='', gravando=false;
 const tempo=s=>s?Math.floor(s/60)+':'+String(s%60).padStart(2,'0'):'';
 function aviso(m){$('aviso').textContent=m||'';$('aviso').hidden=!m}
 
@@ -189,19 +224,32 @@ async function ler(){
   ultimoLink=url;
   if(!await api('/analisar',{url})) ultimoLink='';
 }
+function campo(classe,valor,rotulo,dica){const e=document.createElement('input');e.className=classe;e.value=valor||'';e.title=valor||'';e.setAttribute('aria-label',rotulo);if(dica)e.placeholder=dica;return e}
 function montarLista(d){
-  $('album').value=d.album;$('artista').value=d.artista;$('ano').value=d.ano;
-  $('nota').textContent=d.fonte?`Conferido no ${d.fonte}. Dá para corrigir qualquer campo.`:'Não achei esse disco no catálogo. Confira os campos antes de baixar.';
+  const corr=d.modo==='corrigir';
+  document.querySelector(`[name=aba][value=${d.modo}]`).checked=true;
+  $('album').value=d.album;$('artista').value=d.artista;$('ano').value=d.ano;$('genero').value=d.genero;
+  $('nota').textContent=d.fonte?`Conferido no ${d.fonte}. Dá para corrigir qualquer campo.`:corr?'Não achei esse disco no catálogo. O que ficar vazio não muda no arquivo.':'Não achei esse disco no catálogo. Confira os campos antes de baixar.';
+  $('disco').classList.toggle('avulsas',d.avulsas);
   linhas.clear();$('lista').replaceChildren(...d.faixas.map(f=>{
-    const li=document.createElement('li'),c=document.createElement('input'),n=document.createElement('span'),t=document.createElement('input'),s=document.createElement('span'),b=document.createElement('i');
-    c.type='checkbox';c.checked=true;c.setAttribute('aria-label','Baixar '+f.titulo);c.onchange=pintar;
-    n.className='num';n.textContent=f.num;
-    t.className='nome';t.value=f.titulo;t.title=f.titulo;t.setAttribute('aria-label','Nome da música '+f.num);
+    const li=document.createElement('li'),c=document.createElement('input'),n=document.createElement(d.avulsas?'img':'span'),s=document.createElement('span'),b=document.createElement('i');
+    c.type='checkbox';c.checked=f.legivel!==false;c.setAttribute('aria-label','Incluir '+f.titulo);c.onchange=pintar;
+    const t=campo('nome',f.titulo,'Nome da música '+f.titulo);if(f.arquivo)t.title='Arquivo: '+f.arquivo;
+    const l={li,c,t,s,b,campos:[t]};let meio=t;
+    if(d.avulsas){
+      n.className='mini';n.alt='';
+      if(S.avulsas.includes(f.i))n.src=`/capa?t=${encodeURIComponent(T)}&i=${f.i}&v=${versao}`;else n.removeAttribute('src');
+      l.a=campo('',f.artista,'Artista de '+f.titulo,'Artista');l.d=campo('',f.album,'Álbum de '+f.titulo,'Álbum');l.g=campo('',f.genero,'Gênero de '+f.titulo,'Gênero');
+      l.g.setAttribute('list','generos');l.campos.push(l.a,l.d,l.g);
+      const ex=document.createElement('div');ex.className='extras';ex.append(l.a,l.d,l.g);meio=document.createElement('div');meio.append(t,ex);
+    }else{n.className='num';n.textContent=f.num||'–'}
     s.className='situ';b.className='barra';
-    li.append(c,n,t,s,b);linhas.set(f.i,{li,c,t,s,b});return li;
+    li.append(c,n,meio,s,b);linhas.set(f.i,l);return li;
   }));
+  $('onde').hidden=!corr;
+  $('onde').textContent=!corr?'':!d.faixas[0].rel?'Grava nos próprios arquivos, sem mudar o nome deles.':raizes&&raizes.soPastas?'Ao corrigir, permita a edição da pasta para gravar nos próprios arquivos. Sem permissão, salvo cópias corrigidas.':'Arquivos soltos viram cópias corrigidas, e os originais ficam como estão. Para gravar neles, use o botão Arquivos.';
   $('faltam').hidden=!d.faltam.length;
-  $('faltam').textContent=d.faltam.length?'Fora desta playlist: '+d.faltam.map(x=>`${x.titulo} (${x.num})`).join(', ')+'.':'';
+  $('faltam').textContent=d.faltam.length?(corr?'Faltam deste disco: ':'Fora desta playlist: ')+d.faltam.map(x=>`${x.titulo} (${x.num})`).join(', ')+'.':'';
 }
 function mostrar(j){
   S=j;
@@ -209,6 +257,9 @@ function mostrar(j){
   if(j.capa&&j.capa!==capaV){capaV=j.capa;$('img').src=`/capa?t=${encodeURIComponent(T)}&v=${j.capa}`}
   $('img').hidden=!j.capa;
   if(j.erro){aviso(j.erro);ultimoLink=''}
+  $('qual').hidden=j.grupos.length<2;
+  if(j.grupos.length>1){$('grupo').replaceChildren(...j.grupos.map((g,i)=>new Option(`${g.nome} (${g.qtd})${g.feito?' – pronto':''}`,i,false,i===j.grupo)))}
+  regravar();
   pintar();
 }
 let abrir=false;
@@ -218,49 +269,116 @@ $('tracos').innerHTML=Array.from({length:N},(_,i)=>`<line x1="112" y1="5" x2="11
 function girar(p){[...$('tracos').children].forEach((l,i)=>l.classList.toggle('aceso',i<Math.round(p*N)))}
 function pintar(){
   if(!S)return;
-  const d=S.disco,baixando=S.fase==='baixando',lendo=S.fase==='lendo';
+  const baixando=S.fase==='baixando',lendo=S.fase==='lendo'||!!enviando;
   $('pasta').textContent='\u200e'+S.pasta;$('pasta').title=S.pasta;
+  const corr=aba()==='corrigir';
+  document.querySelectorAll('[data-aba]').forEach(e=>e.hidden=e.dataset.aba!==aba());
+  const d=S.disco&&S.disco.modo===aba()?S.disco:null;
+  $('rp').textContent=corr?'Cópias':'Pasta';
   $('vazio').hidden=!!d;$('disco').hidden=!d;
   $('vazio').classList.toggle('lendo',lendo);
-  $('vt').textContent=lendo?'Procurando o disco':'O que vamos ouvir?';
-  $('vp').textContent=lendo?'Lendo a lista e buscando álbum, ano e capa. Leva alguns segundos.':'Cole o link de uma música ou playlist. A lista aparece aqui para você conferir antes de baixar.';
-  for(const e of document.querySelectorAll('#link,[name=tipo],#trocar,.dados input,#capa'))e.disabled=baixando||lendo;
+  $('vt').textContent=enviando?'Recebendo os arquivos':lendo?(corr?'Lendo as músicas':'Procurando o disco'):corr?'Tem música bagunçada?':'O que vamos ouvir?';
+  $('vp').textContent=enviando||(lendo?(corr?'Conferindo nome, álbum, gênero e capa. Com muitas músicas, leva um pouco mais.':'Lendo a lista e buscando álbum, ano, gênero e capa. Leva alguns segundos.'):corr?'Arraste arquivos ou uma pasta para cá. Eu procuro nome, artista, álbum, ano, gênero e capa, e você confere antes de gravar.':'Cole o link de uma música ou playlist. A lista aparece aqui para você conferir antes de baixar.');
+  for(const e of document.querySelectorAll('#link,[name=tipo],[name=aba],#trocar,.dados input,#capa,#arqs,#pst,#grupo'))e.disabled=baixando||lendo;
   $('cancelar').hidden=!baixando;
   document.body.dataset.cor=S.cor;document.querySelectorAll('.cores button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.cor));
-  if(!d){botao('Baixar',lendo?'Lendo link':'',true);girar(0);return}
-  const mesmo=!d.tipo||d.tipo===tipo();
+  if(!d){botao(corr?'Corrigir':'Baixar',lendo?'Lendo':'',true);girar(0);return}
+  const mesmo=corr||!d.tipo||d.tipo===tipo();
   let soma=0,ativas=0,feitas=0,erros=0,faltando=0,marcadas=0;
   for(const f of d.faixas){
     const l=linhas.get(f.i);if(!l)continue;
     const feito=f.estado==='pronto'&&mesmo;
-    l.c.disabled=l.t.disabled=baixando||feito;
+    l.c.disabled=baixando||feito||f.legivel===false;l.campos.forEach(e=>e.disabled=l.c.disabled);
     if(l.c.checked){marcadas++;ativas++;soma+=feito?100:f.pct;if(feito)feitas++;else if(f.estado==='erro')erros++;if(!feito)faltando++}
     l.li.className=!l.c.checked?'fora':feito?'pronto':f.estado==='erro'?'erro':'';
-    l.s.textContent=feito?(f.aviso||'Pronta'):f.estado==='erro'?f.aviso:f.estado==='baixando'?f.pct+'%':f.estado==='convertendo'?'Finalizando':f.estado==='cancelada'?'Cancelada':f.extra?'Fora do disco oficial':tempo(f.segundos);
-    l.b.style.width=f.estado==='baixando'||f.estado==='convertendo'?f.pct+'%':'0';
+    l.s.textContent=feito?(f.aviso||'Pronta'):f.estado==='erro'?f.aviso:f.estado==='baixando'?f.pct+'%':f.estado==='convertendo'?'Finalizando':f.estado==='gravar'?'Gravando':f.estado==='ipod'?`Convertendo ${f.pct}%`:f.estado==='cancelada'?'Cancelada':f.extra?'Fora do disco oficial':d.avulsas&&f.achou===false?'Não achei':tempo(f.segundos);
+    l.b.style.width=['baixando','convertendo','ipod'].includes(f.estado)?f.pct+'%':'0';
   }
   const p=ativas?soma/ativas/100:0;girar(baixando||S.fase==='fim'?p:0);
-  const coisa=n=>tipo()==='video'?(n===1?'vídeo':'vídeos'):(n===1?'música':'músicas');
+  const coisa=n=>tipo()!=='musica'&&!corr?(n===1?'vídeo':'vídeos'):(n===1?'música':'músicas');
   $('resumo').textContent=baixando?`${feitas} de ${ativas} prontas`:S.fase==='fim'&&feitas&&!faltando?'Tudo pronto':S.fase==='fim'&&feitas?(erros?`${feitas} de ${ativas} prontas, ${erros} com erro`:`${feitas} de ${ativas} prontas`):`${d.faixas.length} ${coisa(d.faixas.length)}`;
   $('todas').textContent=marcadas?'Desmarcar todas':'Marcar todas';$('todas').hidden=baixando||S.fase==='fim';
-  if(baixando)botao(Math.round(p*100)+'%','Baixando',true);
-  else if(S.fase==='fim'&&!faltando&&feitas)botao('Abrir','pasta',false,true);
-  else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
+  if(baixando)botao(Math.round(p*100)+'%',corr?'Corrigindo':'Baixando',true);
+  else if(S.fase==='fim'&&!faltando&&feitas)d.destino==='navegador'?botao('Pronto','originais corrigidos',true):botao('Abrir','pasta',false,true);
+  else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':corr?'Corrigir':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
 }
 $('link').addEventListener('paste',()=>setTimeout(ler));
 $('link').addEventListener('change',ler);
 $('link').addEventListener('keydown',e=>{if(e.key==='Enter')ler()});
 document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=pintar);
-$('cta').onclick=()=>{
+document.querySelectorAll('[name=aba]').forEach(r=>r.onchange=()=>{aviso('');pintar()});
+$('arqs').onclick=()=>{raizes=null;api('/escolher',{oque:'arquivos'})};
+$('pst').onclick=()=>{raizes=null;api('/escolher',{oque:'pasta'})};
+$('grupo').onchange=e=>api('/grupo',{n:+e.target.value});
+
+/* arrastar e soltar */
+const EXT=/\.(mp3|m4a|mp4|m4v|flac|ogg|opus)$/i;
+async function listar(h,rel,lista){
+  if(h.kind==='file'){if(EXT.test(h.name)&&!h.name.startsWith('.'))lista.push([rel+h.name,h])}
+  else for await(const f of h.values())await listar(f,rel+h.name+'/',lista);
+}
+async function soltar(alcas){
+  if(S&&(S.fase==='lendo'||S.fase==='baixando')||enviando)return aviso('Espere terminar o que já está em andamento.');
+  aviso('');document.querySelector('[name=aba][value=corrigir]').checked=true;
+  enviando='Procurando músicas';S.disco=null;pintar();
+  try{
+    const lista=[];for(const h of alcas)await listar(h,'',lista);
+    lista.sort((a,b)=>a[0].localeCompare(b[0],'pt',{numeric:true}));
+    if(!lista.length)throw Error('Não achei músicas aí. Aceito MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.');
+    if(!await api('/solta-inicio',{}))return;
+    for(const [i,[nome,h]] of lista.entries()){
+      enviando=`${i+1} de ${lista.length}`;pintar();
+      const r=await fetch(`/solta?t=${encodeURIComponent(T)}&nome=${encodeURIComponent(nome)}`,{method:'POST',body:await h.getFile()});
+      if(!r.ok)throw Error((await r.json()).erro);
+    }
+    raizes={pastas:alcas.filter(h=>h.kind==='directory'),soPastas:alcas.every(h=>h.kind==='directory'),arquivos:new Map(lista)};
+    enviando='';await api('/solta-fim',{});
+  }catch(e){aviso(e.message||'Não consegui ler esses arquivos.')}
+  finally{enviando='';pintar()}
+}
+let dentro=0;
+const temArquivo=e=>e.dataTransfer&&[...e.dataTransfer.types].includes('Files');
+addEventListener('dragenter',e=>{if(temArquivo(e)){e.preventDefault();dentro++;$('cortina').hidden=false}});
+addEventListener('dragover',e=>{if(temArquivo(e))e.preventDefault()});
+addEventListener('dragleave',e=>{if(temArquivo(e)&&--dentro<=0){dentro=0;$('cortina').hidden=true}});
+addEventListener('drop',async e=>{
+  if(!temArquivo(e))return;
+  e.preventDefault();dentro=0;$('cortina').hidden=true;
+  const alcas=await Promise.all([...e.dataTransfer.items].filter(i=>i.kind==='file').map(i=>i.getAsFileSystemHandle()));
+  soltar(alcas.filter(Boolean));
+});
+/* pasta arrastada: com permissao, os originais sao regravados; arquivos soltos viram copias */
+async function podeRegravar(){
+  if(!raizes||!raizes.soPastas)return false;
+  try{for(const h of raizes.pastas)if(await h.requestPermission({mode:'readwrite'})!=='granted')return false;return true}catch{return false}
+}
+async function regravar(){
+  const d=S&&S.disco;
+  if(gravando||!raizes||!d||d.destino!=='navegador')return;
+  gravando=true;
+  try{
+    for(const f of d.faixas.filter(f=>f.estado==='gravar')){
+      let ok=false;
+      try{
+        const h=raizes.arquivos.get(f.rel),r=await fetch(`/arquivo?t=${encodeURIComponent(T)}&i=${f.i}`);
+        if(r.ok&&h){const w=await h.createWritable();await r.body.pipeTo(w);ok=true}
+      }catch(e){console.warn(e)}
+      await api('/gravada',{i:f.i,ok});
+    }
+  }finally{gravando=false}
+}
+$('cta').onclick=async()=>{
   if(abrir)return api('/abrir',{});
   document.querySelector('main').scrollTo({top:0});
-  api('/baixar',{tipo:tipo(),album:$('album').value,artista:$('artista').value,ano:$('ano').value,
-    faixas:[...linhas].map(([i,l])=>({i,titulo:l.t.value,marcada:l.c.checked}))});
+  const corpo={album:$('album').value,artista:$('artista').value,ano:$('ano').value,genero:$('genero').value,
+    faixas:[...linhas].map(([i,l])=>({i,titulo:l.t.value,marcada:l.c.checked,...(l.a?{artista:l.a.value,album:l.d.value,genero:l.g.value}:{})}))};
+  if(aba()==='corrigir')api('/corrigir',{...corpo,regravar:await podeRegravar()});
+  else api('/baixar',{...corpo,tipo:tipo()});
 };
 document.querySelectorAll('.cores button').forEach(b=>b.onclick=()=>api('/cor',{cor:b.dataset.c}));
 $('cancelar').onclick=()=>api('/cancelar',{});
 $('trocar').onclick=()=>api('/pasta',{});
-$('todas').onclick=()=>{const v=![...linhas.values()].some(l=>l.c.checked);linhas.forEach(l=>l.c.checked=v);pintar()};
+$('todas').onclick=()=>{const v=![...linhas.values()].some(l=>l.c.checked);linhas.forEach(l=>{if(!l.c.disabled)l.c.checked=v});pintar()};
 $('capa').onclick=()=>$('arquivo').click();
 $('arquivo').onchange=e=>{const a=e.target.files[0];if(!a)return;const r=new FileReader();r.onload=()=>api('/capa',{imagem:r.result.split(',')[1]});r.readAsDataURL(a);e.target.value=''};
 addEventListener('beforeunload',e=>{if(S&&S.fase==='baixando')e.preventDefault()});

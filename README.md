@@ -10,12 +10,20 @@ O visual é uma homenagem aos tocadores de música de bolso dos anos 2000.
 
 ## O que ele faz
 
-- **Reconhece o disco.** Procura álbum, ano, ordem das faixas e capa no iTunes e no Deezer. Se não achar, usa os dados e a miniatura do YouTube.
+**Baixar**
+
+- **Reconhece o disco.** Procura álbum, ano, gênero, ordem das faixas e capa no iTunes e no Deezer. Se não achar, usa os dados e a miniatura do YouTube.
 - **Mostra antes de baixar.** Você corrige nomes, troca a capa e desmarca o que não quer.
 - **Avisa o que falta.** Mostra quais faixas do disco não estão na playlist e quais não são do disco.
-- **Baixa em MP3 ou MP4.** Música em 192 kbps ou vídeo na melhor qualidade disponível.
-- **Arruma as pastas.** Tudo vai para `Músicas\Tocai\Artista - Álbum`, ou para onde você escolher.
-- **Tem a sua cor.** Azul, rosa, roxo ou grafite.
+- **Salva em três formatos.** MP3 em 192 kbps, MP4 na melhor qualidade disponível ou MP4 convertido para iPod com vídeo (H.264 até 640x480, áudio AAC).
+
+**Corrigir tags**
+
+- **Arrume a música que você já tem.** Arraste arquivos ou uma pasta, ou escolha pelos botões. Aceita MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.
+- **Cada pasta vira um disco.** Músicas de discos diferentes são procuradas uma a uma.
+- **Nada some.** Campo vazio não apaga o que já estava no arquivo, e o nome do arquivo não muda.
+
+**E tem a sua cor.** Azul, rosa, roxo ou grafite.
 
 ## Como usar
 

@@ -13,6 +13,7 @@ import secrets
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import unicodedata
@@ -24,7 +25,9 @@ from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from mutagen.id3 import APIC, ID3, TALB, TDRC, TIT2, TPE1, TPE2, TRCK
+import mutagen
+from mutagen.flac import FLAC, Picture
+from mutagen.id3 import APIC, ID3, TALB, TCON, TDRC, TIT2, TPE1, TPE2, TRCK, ID3NoHeaderError
 from mutagen.mp4 import MP4, MP4Cover
 from yt_dlp import YoutubeDL
 from yt_dlp.utils import DownloadCancelled, sanitize_filename
@@ -43,7 +46,10 @@ TOKEN = secrets.token_urlsafe(24)
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 HOSTS_YT = {"youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com", "youtu.be"}
 MAX_CORPO = 16 * 1024 * 1024
-VERSAO = "1.0.0"
+MAX_ARQUIVO = 4 * 1024 ** 3
+MAX_ARQUIVOS = 1000
+EXTENSOES = {".mp3", ".m4a", ".mp4", ".m4v", ".flac", ".ogg", ".opus"}
+VERSAO = "1.1.0"
 logging.basicConfig(
     filename=DADOS / "tocai.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
@@ -143,17 +149,27 @@ def eh_imagem(dados):
     return bool(dados) and (dados[:3] == b"\xff\xd8\xff" or dados[:8] == b"\x89PNG\r\n\x1a\n")
 
 
+def genero_itunes(r):
+    g = r.get("primaryGenreName") or ""
+    return "" if g in ("Music", "Música") else g
+
+
 def itunes_album(artista, album):
-    q = urllib.parse.urlencode({"term": f"{artista} {album}", "entity": "album", "country": "BR", "limit": 25})
+    q = urllib.parse.urlencode({"term": f"{artista} {album}", "entity": "album", "country": "BR",
+                                "lang": "pt_br", "limit": 25})
     for r in baixar_json("https://itunes.apple.com/search?" + q)["results"]:
         if norm(r.get("collectionName")) == norm(album) and norm(artista) in norm(r.get("artistName")):
-            det = baixar_json(f"https://itunes.apple.com/lookup?id={int(r['collectionId'])}&entity=song&country=BR&limit=200")
-            faixas = []
-            for f in det["results"]:
-                if f.get("wrapperType") == "track":
-                    faixas.append(f["trackName"])
+            det = baixar_json(f"https://itunes.apple.com/lookup?id={int(r['collectionId'])}"
+                              "&entity=song&country=BR&lang=pt_br&limit=200")
+            faixas = [f["trackName"] for f in det["results"] if f.get("wrapperType") == "track"]
             return {"album": album, "artista": r["artistName"], "ano": (r.get("releaseDate") or "")[:4],
-                    "capa": r["artworkUrl100"].replace("100x100", "1000x1000"), "faixas": faixas, "fonte": "iTunes"}
+                    "genero": genero_itunes(r), "capa": r["artworkUrl100"].replace("100x100", "1000x1000"),
+                    "faixas": faixas, "fonte": "iTunes"}
+
+
+def genero_deezer(det):
+    lista = (det.get("genres") or {}).get("data") or []
+    return lista[0]["name"] if lista else ""
 
 
 def deezer_album(artista, album):
@@ -162,16 +178,45 @@ def deezer_album(artista, album):
         if norm(r["title"]) == norm(album) and norm(artista) in norm(r["artist"]["name"]):
             det = baixar_json(f"https://api.deezer.com/album/{int(r['id'])}")
             return {"album": album, "artista": r["artist"]["name"], "ano": (det.get("release_date") or "")[:4],
-                    "capa": r["cover_xl"], "faixas": [t["title"] for t in det["tracks"]["data"]], "fonte": "Deezer"}
+                    "genero": genero_deezer(det), "capa": r["cover_xl"],
+                    "faixas": [t["title"] for t in det["tracks"]["data"]], "fonte": "Deezer"}
+
+
+def deezer_musica(artista, titulo):
+    q = urllib.parse.urlencode({"q": f'artist:"{artista}" track:"{titulo}"', "limit": 25})
+    for r in baixar_json("https://api.deezer.com/search?" + q).get("data", []):
+        if norm(r["title"]) == norm(titulo) and norm(artista) in norm(r["artist"]["name"]):
+            det = baixar_json(f"https://api.deezer.com/album/{int(r['album']['id'])}")
+            nomes = [t["title"] for t in det["tracks"]["data"]]
+            return {"album": r["album"]["title"], "artista": r["artist"]["name"], "titulo": r["title"],
+                    "ano": (det.get("release_date") or "")[:4], "genero": genero_deezer(det),
+                    "capa": r["album"]["cover_xl"], "faixas": [],
+                    "num": nomes.index(r["title"]) + 1 if r["title"] in nomes else None,
+                    "total": det.get("nb_tracks"), "fonte": "Deezer"}
 
 
 def itunes_musica(artista, titulo):
-    q = urllib.parse.urlencode({"term": f"{artista} {titulo}", "entity": "song", "country": "BR", "limit": 25})
+    q = urllib.parse.urlencode({"term": f"{artista} {titulo}", "entity": "song", "country": "BR",
+                                "lang": "pt_br", "limit": 25})
     for r in baixar_json("https://itunes.apple.com/search?" + q)["results"]:
         if norm(r.get("trackName")) == norm(titulo) and norm(artista) in norm(r.get("artistName")):
-            return {"album": r["collectionName"], "artista": r["artistName"], "ano": (r.get("releaseDate") or "")[:4],
+            return {"album": r["collectionName"], "artista": r["artistName"], "titulo": r["trackName"],
+                    "ano": (r.get("releaseDate") or "")[:4], "genero": genero_itunes(r),
                     "capa": r["artworkUrl100"].replace("100x100", "1000x1000"), "faixas": [],
                     "num": r.get("trackNumber"), "total": r.get("trackCount"), "fonte": "iTunes"}
+
+
+def procurar_musica(artista, titulo):
+    return procurar((deezer_musica, itunes_musica), FEAT.sub("", artista or ""), FEAT.sub("", titulo or "")) or {}
+
+
+def capa_de(achado):
+    try:
+        dados = baixar_url(achado["capa"]) if achado.get("capa") else None
+        return dados if eh_imagem(dados) else None
+    except Exception as e:
+        log.warning("capa: %s", e)
+        return None
 
 
 def procurar(funcoes, *args):
@@ -221,6 +266,168 @@ def miniatura(video_id):
         except Exception:
             pass
     return None
+
+
+# ---------------------------------------------------------------- tags
+
+def ler_tags(arquivo):
+    """Le o que ja existe no arquivo: textos e capa."""
+    m = mutagen.File(arquivo)
+    if m is None:
+        raise ErroAmigavel("Não reconheci esse arquivo.")
+    r = {"segundos": int(getattr(m.info, "length", 0) or 0), "capa": None, "num": None, "total": 0}
+    t = m.tags or {}
+    if isinstance(m, MP4):
+        nomes = {"titulo": "\xa9nam", "artista": "\xa9ART", "artista_album": "aART", "album": "\xa9alb",
+                 "ano": "\xa9day", "genero": "\xa9gen"}
+        numero = (t.get("trkn") or [(0, 0)])[0]
+        r["num"], r["total"] = numero[0] or None, numero[1] or 0
+        if t.get("covr"):
+            r["capa"] = bytes(t["covr"][0])
+    elif isinstance(t, ID3):
+        nomes = {"titulo": "TIT2", "artista": "TPE1", "artista_album": "TPE2", "album": "TALB",
+                 "ano": "TDRC", "genero": "TCON"}
+        numero = str(t.get("TRCK", ""))
+        if t.getall("APIC"):
+            r["capa"] = t.getall("APIC")[0].data
+    else:
+        nomes = {"titulo": "title", "artista": "artist", "artista_album": "albumartist", "album": "album",
+                 "ano": "date", "genero": "genre"}
+        numero = (t.get("tracknumber") or [""])[0]
+        if getattr(m, "pictures", None):
+            r["capa"] = m.pictures[0].data
+        elif t.get("metadata_block_picture"):
+            r["capa"] = Picture(base64.b64decode(t["metadata_block_picture"][0])).data
+    if not isinstance(m, MP4):
+        partes_num = re.findall(r"\d+", numero)
+        r["num"] = int(partes_num[0]) or None if partes_num else None
+        r["total"] = int(partes_num[1]) if len(partes_num) > 1 else 0
+    for campo, chave in nomes.items():
+        valor = t.get(chave) if t else None
+        if isinstance(valor, list):
+            valor = valor[0] if valor else ""
+        r[campo] = str(valor or "").strip()
+    r["ano"] = r["ano"][:4]
+    if not eh_imagem(r["capa"]):
+        r["capa"] = None
+    return r
+
+
+def gravar_tags(arquivo, d, capa):
+    """Grava so os campos preenchidos. O que estiver vazio fica como estava no arquivo."""
+    ext = Path(arquivo).suffix.lower()
+    png = bool(capa) and capa[:4] == b"\x89PNG"
+    mime = "image/png" if png else "image/jpeg"
+    num, total = d.get("num"), d.get("total") or 0
+    total = total if num and total >= num else 0
+    if ext in (".mp4", ".m4a", ".m4v"):
+        m = MP4(arquivo)
+        for chave, campo in (("\xa9nam", "titulo"), ("\xa9ART", "artista"), ("aART", "artista_album"),
+                             ("\xa9alb", "album"), ("\xa9day", "ano"), ("\xa9gen", "genero")):
+            if d.get(campo):
+                m[chave] = d[campo]
+        if num:
+            m["trkn"] = [(num, total)]
+        if capa:
+            m["covr"] = [MP4Cover(capa, MP4Cover.FORMAT_PNG if png else MP4Cover.FORMAT_JPEG)]
+        m.save()
+    elif ext == ".mp3":
+        try:
+            t = ID3(arquivo)
+        except ID3NoHeaderError:
+            t = ID3()
+        for classe, campo in ((TIT2, "titulo"), (TPE1, "artista"), (TPE2, "artista_album"), (TALB, "album"),
+                              (TDRC, "ano"), (TCON, "genero")):
+            if d.get(campo):
+                t.setall(classe.__name__, [classe(encoding=1, text=d[campo])])
+        if num:
+            t.setall("TRCK", [TRCK(encoding=0, text=f"{num}/{total}" if total else str(num))])
+        if capa:
+            t.delall("APIC")
+            t.add(APIC(encoding=0, mime=mime, type=3, desc="", data=capa))
+        t.update_to_v23()
+        t.save(arquivo, v2_version=3)
+    else:
+        m = mutagen.File(arquivo)
+        if m.tags is None:
+            m.add_tags()
+        for chave, campo in (("title", "titulo"), ("artist", "artista"), ("albumartist", "artista_album"),
+                             ("album", "album"), ("date", "ano"), ("genre", "genero")):
+            if d.get(campo):
+                m[chave] = [d[campo]]
+        if num:
+            m["tracknumber"] = [str(num)]
+            if total:
+                m["tracktotal"] = [str(total)]
+        if capa:
+            foto = Picture()
+            foto.type, foto.mime, foto.data = 3, mime, capa
+            if isinstance(m, FLAC):
+                m.clear_pictures()
+                m.add_picture(foto)
+            else:
+                m["metadata_block_picture"] = [base64.b64encode(foto.write()).decode()]
+        m.save()
+
+
+def pistas_da_pasta(caminho, artista):
+    """Pares (artista, album) sugeridos por pastas como "Artista - Album" ou "Artista/Album"."""
+    nomes = [adivinhar_album(n, "") for n in re.split(r"[\\/]", caminho) if n][-2:][::-1]
+    pares = []
+    for n in nomes:
+        p = partes(n)
+        if artista:
+            pares += [(artista, x) for x in p]
+        if len(p) == 2:
+            pares += [(p[0], p[1]), (p[1], p[0])]
+    if len(nomes) == 2:
+        pares.append((nomes[1], nomes[0]))
+    return pares
+
+
+def nome_do_arquivo(nome):
+    """Tira do nome do arquivo o que nao e musica: numero, codigo do YouTube e afins."""
+    nome = re.sub(r"\s*\[[\w-]{11}\]$", "", Path(nome).stem).replace("⧸", "/").replace("_", " ")
+    m = re.match(r"^(\d{1,3})\s*[-._)]\s*(?=\D|\d+\.\s)", nome)
+    num = int(m.group(1)) if m else None
+    return limpar_titulo(nome[m.end():] if m else nome), num
+
+
+# ---------------------------------------------------------------- video de iPod
+
+def codificador_h264():
+    lista = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
+                           creationflags=SEM_JANELA).stdout
+    if " libx264 " in lista:
+        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", "1500k", "-bufsize", "3000k",
+                "-profile:v", "baseline", "-level", "3.0"]
+    if " libopenh264 " in lista:
+        return ["-c:v", "libopenh264", "-profile:v", "constrained_baseline", "-b:v", "1200k", "-maxrate", "1500k"]
+    return ["-c:v", "h264_mf", "-b:v", "1200k"]
+
+
+def converter_para_ipod(origem, destino, segundos, avancar, cancelar):
+    """H.264 Baseline ate 640x480 e 30 quadros, com audio AAC: o que o iPod com video toca."""
+    comando = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(origem), "-map", "0:v:0", "-map", "0:a:0?",
+               "-vf", "scale=w='min(640,iw)':h='min(480,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+               "-fpsmax", "30", "-pix_fmt", "yuv420p", *codificador_h264(),
+               "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-ar", "44100",
+               "-movflags", "+faststart", "-f", "ipod", "-progress", "pipe:1", str(destino)]
+    p = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
+                         encoding="utf-8", errors="replace", creationflags=SEM_JANELA)
+    ultimas = []
+    for linha in p.stdout:
+        if cancelar.is_set():
+            p.kill()
+            p.wait()
+            raise DownloadCancelled()
+        m = re.match(r"out_time_us=(\d+)", linha)
+        if m and segundos:
+            avancar(min(99, int(int(m.group(1)) / 10000 / segundos)))
+        elif "=" not in linha:
+            ultimas = (ultimas + [linha.strip()])[-5:]
+    if p.wait():
+        raise RuntimeError("ffmpeg: " + " | ".join(ultimas))
 
 
 # ---------------------------------------------------------------- youtube
@@ -284,6 +491,17 @@ def url_do_video(video_id):
 
 # ---------------------------------------------------------------- aplicativo
 
+def perguntar(oque, inicial):
+    """Abre a janela do Windows para escolher pasta ou arquivos."""
+    saida = DADOS / f"escolha-{secrets.token_hex(4)}.json"
+    programa = [sys.executable] if EXECUTAVEL else [sys.executable, os.path.abspath(__file__)]
+    try:
+        subprocess.run([*programa, "--escolher", oque, inicial, str(saida)], creationflags=SEM_JANELA)
+        return json.loads(saida.read_text("utf-8")) if saida.exists() else []
+    finally:
+        saida.unlink(missing_ok=True)
+
+
 class App:
     def __init__(self):
         self.trava = threading.RLock()
@@ -296,6 +514,10 @@ class App:
         self.fase = "vazio"  # vazio, lendo, pronto, baixando, fim
         self.erro = ""
         self.pasta_final = None
+        self.capas = {}      # capas das musicas avulsas, por indice da faixa
+        self.grupos = []     # albuns encontrados na aba Corrigir tags
+        self.grupo = 0
+        self.solta = None    # pasta temporaria dos arquivos arrastados
         self.pasta = str(Path.home() / "Music" / "Tocai")
         self.cor = "azul"
         try:
@@ -311,6 +533,8 @@ class App:
     def estado(self):
         with self.trava:
             return {"fase": self.fase, "erro": self.erro, "versao": self.versao, "disco": self.disco,
+                    "grupos": [{"nome": g["nome"], "qtd": len(g["itens"]), "feito": g["feito"]} for g in self.grupos],
+                    "grupo": self.grupo, "avulsas": sorted(self.capas),
                     "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta, "cor": self.cor,
                     "ffmpeg": bool(shutil.which("ffmpeg"))}
 
@@ -318,13 +542,17 @@ class App:
         with self.trava:
             self.capa, self.capa_versao = dados, self.capa_versao + 1
 
+    def comecar(self):
+        self.fase, self.erro, self.disco, self.capa, self.capas = "lendo", "", None, None, {}
+        self.grupos, self.grupo = [], 0
+
     # ---- ler o link
     def analisar(self, texto):
         url = validar_link(texto)
         with self.trava:
             if self.fase in ("lendo", "baixando"):
                 raise ErroAmigavel("Espere terminar o que já está em andamento.")
-            self.fase, self.erro, self.disco, self.capa = "lendo", "", None, None
+            self.comecar()
         threading.Thread(target=self._analisar, args=(url,), daemon=True).start()
 
     def _analisar(self, url):
@@ -357,18 +585,17 @@ class App:
         nomes = [separar(t, artista) for t in titulos]
         if eh_lista:
             album = adivinhar_album(info.get("title"), artista)
-            achado = procurar((itunes_album, deezer_album), artista, album)
+            achado = procurar((itunes_album, deezer_album), artista, album) or {}
         else:
             album = nomes[0][0]
-            achado = procurar((itunes_musica,), artista, nomes[0][0])
-        achado = achado or {}
+            achado = procurar_musica(artista, nomes[0][0])
         oficiais = achado.get("faixas") or []
         usados, faixas = {}, []
         for i, (nome, da_faixa) in enumerate(nomes):
             k = casar(nome, oficiais, usados)
             if k is not None:
                 usados[k] = True
-            faixas.append({"i": i, "id": entradas[i]["id"], "titulo": nome, "artista": da_faixa,
+            faixas.append({"i": i, "id": entradas[i]["id"], "titulo": nome, "artista": da_faixa, "ordem": i + 1,
                            "num": k + 1 if k is not None else None, "extra": bool(oficiais) and k is None,
                            "segundos": int(entradas[i].get("duration") or 0),
                            "estado": "espera", "pct": 0, "aviso": ""})
@@ -380,15 +607,12 @@ class App:
         if not eh_lista and achado.get("num"):
             faixas[0]["num"] = achado["num"]
         faixas.sort(key=lambda f: f["num"])
-        capa = None
-        if achado.get("capa"):
-            try:
-                capa = baixar_url(achado["capa"])
-            except Exception as e:
-                log.warning("capa: %s", e)
-        if not eh_imagem(capa):
-            capa = miniatura(entradas[0]["id"])
+        avulsas = eh_lista and not artista and not achado
+        if avulsas:
+            self.completar_avulsas(faixas)
+        capa = capa_de(achado) or miniatura(entradas[0]["id"])
         return {
+            "modo": "baixar", "avulsas": avulsas, "genero": achado.get("genero", ""),
             "album": achado.get("album") or album or "Sem álbum",
             "artista": artista or ("Vários artistas" if eh_lista else ""),
             "ano": achado.get("ano", ""), "fonte": achado.get("fonte", ""),
@@ -396,33 +620,296 @@ class App:
             "faltam": [{"num": i + 1, "titulo": t} for i, t in enumerate(oficiais) if i not in usados],
         }, capa
 
+    def completar_avulsas(self, faixas):
+        """Musicas de discos diferentes: cada uma ganha seu proprio album, ano, genero e capa."""
+        def uma(f):
+            a = procurar_musica(f["artista"], f["titulo"])
+            if a:
+                f.update(album=a["album"], artista=f["artista"] or a["artista"], artista_album=a["artista"],
+                         ano=a["ano"], genero=a["genero"], num=a.get("num"), total=a.get("total") or 0, achou=True)
+                if f.get("arquivo"):
+                    f["titulo"] = a["titulo"]
+                capa = capa_de(a)
+                if capa:
+                    with self.trava:
+                        self.capas[f["i"]] = capa
+            else:
+                for campo in ("album", "ano", "genero"):
+                    f.setdefault(campo, "")
+                f["achou"] = False
+        with ThreadPoolExecutor(4) as ex:
+            list(ex.map(uma, faixas))
+
+    # ---- corrigir arquivos que ja existem
+    def ocupado(self):
+        if self.fase in ("lendo", "baixando"):
+            raise ErroAmigavel("Espere terminar o que já está em andamento.")
+
+    def escolher(self, pasta):
+        self.ocupado()
+        escolhidos = perguntar("pasta" if pasta else "arquivos", self.pasta)
+        if not escolhidos:
+            return
+        if pasta:
+            raiz = Path(escolhidos[0])
+            caminhos = sorted(p for p in raiz.rglob("*") if p.suffix.lower() in EXTENSOES and p.is_file()
+                              and not any(x.startswith(".") for x in p.relative_to(raiz).parts))
+        else:
+            caminhos = [Path(p) for p in escolhidos if Path(p).suffix.lower() in EXTENSOES]
+        self.abrir_arquivos([{"arquivo": p, "rel": None, "nome": p.name, "de": str(p.parent),
+                              "nome_grupo": p.parent.name} for p in caminhos])
+
+    def abrir_arquivos(self, itens):
+        """Um grupo por pasta de origem, porque cada pasta costuma ser um disco."""
+        if not itens:
+            raise ErroAmigavel("Não achei músicas aí. Aceito MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.")
+        if len(itens) > MAX_ARQUIVOS:
+            raise ErroAmigavel(f"São {len(itens)} arquivos. Mande até {MAX_ARQUIVOS} por vez.")
+        with self.trava:
+            self.ocupado()
+            self.comecar()
+            grupos = {}
+            for it in itens:
+                g = grupos.setdefault(it["de"], {"nome": it["nome_grupo"] or "Arquivos soltos", "itens": [],
+                                                 "disco": None, "capa": None, "capas": {}, "feito": False})
+                g["itens"].append(it)
+            self.grupos = list(grupos.values())
+        threading.Thread(target=self._abrir_grupo, args=(0,), daemon=True).start()
+
+    def trocar_grupo(self, n):
+        with self.trava:
+            self.ocupado()
+            if not isinstance(n, int) or not 0 <= n < len(self.grupos):
+                raise ErroAmigavel("Esse disco não existe mais.")
+            self.fase, self.erro, self.disco = "lendo", "", None
+        threading.Thread(target=self._abrir_grupo, args=(n,), daemon=True).start()
+
+    def _abrir_grupo(self, n):
+        try:
+            g = self.grupos[n]
+            with self.trava:
+                self.grupo, self.capas, self.capa = n, g["capas"], g["capa"]
+            if not g["disco"]:
+                g["disco"], g["capa"] = self.montar_arquivos(g)
+            with self.trava:
+                self.disco, self.fase = g["disco"], "fim" if g["feito"] else "pronto"
+                self.versao += 1
+                self.por_capa(g["capa"])
+        except ErroAmigavel as e:
+            self._falhou(str(e))
+        except Exception:
+            log.exception("arquivos")
+            self._falhou("Não consegui ler esses arquivos.")
+
+    def montar_arquivos(self, g):
+        faixas, primeira_capa = [], None
+        for i, it in enumerate(g["itens"]):
+            limpo, num = nome_do_arquivo(it["nome"])
+            try:
+                t = ler_tags(it["arquivo"])
+            except Exception as e:
+                log.warning("tags de %s: %s", it["nome"], e)
+                t = None
+            f = {"i": i, "arquivo": it["nome"], "rel": it["rel"], "limpo": limpo, "ordem": i + 1, "extra": False, "pct": 0,
+                 "estado": "espera" if t else "erro", "aviso": "" if t else "Arquivo com defeito",
+                 "legivel": bool(t)}
+            t = t or {"titulo": "", "artista": "", "artista_album": "", "album": "", "ano": "", "genero": "",
+                      "num": None, "total": 0, "segundos": 0, "capa": None}
+            f.update({c: t[c] for c in ("titulo", "artista", "artista_album", "album", "ano", "genero", "num",
+                                        "total", "segundos")})
+            f["num"] = f["num"] or num
+            f["tinha_capa"] = bool(t["capa"])
+            if t["capa"]:
+                self.capas[i] = t["capa"]
+                primeira_capa = primeira_capa or t["capa"]
+            faixas.append(f)
+        legiveis = [f for f in faixas if f["legivel"]] or faixas
+        comum = lambda campo: Counter(f[campo] for f in legiveis if f[campo]).most_common(1)
+        maioria = lambda c: c[0][0] if c and c[0][1] >= max(1, len(legiveis) * 0.6) else ""
+        artista = (maioria(comum("artista_album")) or maioria(Counter(FEAT.sub("", f["artista"]) for f in legiveis if f["artista"]).most_common(1))
+                   or adivinhar_artista([f["limpo"] for f in legiveis], []))
+        for f in faixas:
+            nome, da_faixa = separar(f["titulo"] or f["limpo"], artista)
+            f["titulo"], f["artista"] = nome, f["artista"] or da_faixa
+        album = maioria(comum("album"))
+        achado, chutes = {}, [(artista, album)]
+        if len(legiveis) > 1:
+            chutes += pistas_da_pasta(g["itens"][0]["de"], artista)
+        for quem, chute in list(dict.fromkeys(c for c in chutes if all(c)))[:6]:
+            achado = procurar((itunes_album, deezer_album), quem, chute) or {}
+            # so aceita o disco se ele tiver pelo menos metade das musicas
+            nomes = [separar(f["titulo"], quem)[0] for f in legiveis]
+            if achado and sum(casar(n, achado["faixas"], {}) is not None for n in nomes) >= len(nomes) / 2:
+                if not artista:
+                    artista = achado["artista"]
+                    for f in faixas:
+                        f["titulo"], da_faixa = separar(f["titulo"], artista)
+                        f["artista"] = f["artista"] or da_faixa
+                break
+            achado = {}
+        avulsas = not achado and not album
+        oficiais, usados = achado.get("faixas") or [], {}
+        for f in faixas:
+            k = casar(f["titulo"], oficiais, usados) if oficiais else None
+            if k is not None:
+                usados[k] = True
+                f["num"], f["titulo"] = k + 1, oficiais[k]
+            elif oficiais:
+                f["extra"] = True
+        if avulsas:
+            self.completar_avulsas([f for f in faixas if f["legivel"]])
+            for f in faixas:
+                f.setdefault("achou", False)
+        else:
+            faixas.sort(key=lambda f: (f["extra"], f["num"] or 999, f["ordem"]))
+        return {
+            "modo": "corrigir", "avulsas": avulsas, "album": achado.get("album") or album,
+            "artista": artista or achado.get("artista", ""),
+            "ano": achado.get("ano") or maioria(comum("ano")), "genero": achado.get("genero") or maioria(comum("genero")),
+            "fonte": achado.get("fonte", ""), "total": len(oficiais), "faixas": faixas,
+            "faltam": [{"num": i + 1, "titulo": t} for i, t in enumerate(oficiais) if i not in usados],
+        }, capa_de(achado) or primeira_capa
+
+    def corrigir(self, pedido):
+        with self.trava:
+            if self.fase not in ("pronto", "fim") or not self.disco or self.disco["modo"] != "corrigir":
+                raise ErroAmigavel("Escolha os arquivos primeiro.")
+            fila = self.aplicar_pedido(pedido)
+            g = self.grupos[self.grupo]
+            arrastado = bool(g["itens"][0]["rel"])
+            # arrastados: o navegador regrava os originais, se a pessoa permitir; senao viram copias
+            self.disco["destino"] = "navegador" if arrastado and pedido.get("regravar") else \
+                "copias" if arrastado else "originais"
+            if self.disco["destino"] == "copias":
+                self.pasta_final = Path(self.pasta) / "Corrigidas" / (sanitize_filename(g["nome"])[:120].strip(" .") or "Musicas")
+                try:
+                    self.pasta_final.mkdir(parents=True, exist_ok=True)
+                except OSError:
+                    raise ErroAmigavel("Não consegui gravar nessa pasta. Escolha outra.")
+            else:
+                self.pasta_final = None if arrastado else Path(g["itens"][0]["arquivo"]).parent
+            self.cancelar.clear()
+            self.fase, self.erro = "baixando", ""
+        threading.Thread(target=self._corrigir, args=(fila, g), daemon=True).start()
+
+    def _corrigir(self, fila, g):
+        destino = self.disco["destino"]
+        for f in fila:
+            if self.cancelar.is_set():
+                f.update(estado="cancelada")
+                continue
+            try:
+                it = g["itens"][f["i"]]
+                origem = Path(it["arquivo"])
+                # grava em uma copia ao lado e so entao troca, para nunca deixar o original pela metade
+                copia = origem.with_name(f".tocai-{secrets.token_hex(4)}{origem.suffix}")
+                try:
+                    shutil.copy2(origem, copia)
+                    self.etiquetar(copia, f)
+                    if destino == "copias":
+                        final = self.pasta_final / (sanitize_filename(it["nome"]) or copia.name)
+                        shutil.move(copia, final)
+                    else:
+                        os.replace(copia, origem)
+                finally:
+                    copia.unlink(missing_ok=True)
+                f.update(estado="gravar" if destino == "navegador" else "pronto", pct=99 if destino == "navegador" else 100)
+            except Exception as e:
+                log.exception("corrigir")
+                f.update(estado="erro", pct=0, aviso="Está aberto em outro programa" if isinstance(e, PermissionError)
+                         else "Não deu para corrigir")
+        self.fechar_correcao()
+
+    def fechar_correcao(self):
+        with self.trava:
+            if self.fase == "baixando" and not any(f["estado"] in ("espera", "gravar") for f in self.disco["faixas"]):
+                self.fase = "fim"
+                self.grupos[self.grupo]["feito"] = all(f["estado"] in ("pronto", "fora") for f in self.disco["faixas"])
+
+    def gravada(self, i, ok):
+        """O navegador avisa que regravou (ou nao) um arquivo arrastado."""
+        with self.trava:
+            for f in (self.disco or {}).get("faixas", []):
+                if f["i"] == i and f["estado"] == "gravar":
+                    f.update(estado="pronto" if ok else "erro", pct=100 if ok else 0,
+                             aviso="" if ok else "Não deu para regravar")
+        self.fechar_correcao()
+
+    # ---- arquivos arrastados
+    def soltar_inicio(self):
+        with self.trava:
+            self.ocupado()
+            if self.solta:
+                shutil.rmtree(self.solta["pasta"], ignore_errors=True)
+            self.solta = {"pasta": Path(tempfile.mkdtemp(prefix="tocai-")), "itens": []}
+
+    def soltar_arquivo(self, rel, leitor, tamanho):
+        caminho = [p for p in rel.replace("\\", "/").split("/") if p not in ("", ".", "..")]
+        if not self.solta or not caminho or Path(caminho[-1]).suffix.lower() not in EXTENSOES:
+            raise ErroAmigavel("Não reconheci esse arquivo.")
+        if tamanho > MAX_ARQUIVO or len(self.solta["itens"]) >= MAX_ARQUIVOS:
+            raise ErroAmigavel("É arquivo demais de uma vez. Mande em partes.")
+        destino = self.solta["pasta"] / f"{len(self.solta['itens'])}{Path(caminho[-1]).suffix.lower()}"
+        with open(destino, "wb") as saida:
+            falta = tamanho
+            while falta:
+                bloco = leitor.read(min(falta, 1 << 20))
+                if not bloco:
+                    raise ErroAmigavel("O arquivo chegou pela metade. Tente de novo.")
+                saida.write(bloco)
+                falta -= len(bloco)
+        self.solta["itens"].append({"arquivo": destino, "rel": rel, "nome": caminho[-1], "de": "/".join(caminho[:-1]),
+                                    "nome_grupo": caminho[-2] if len(caminho) > 1 else ""})
+
+    def soltar_fim(self):
+        self.abrir_arquivos(self.solta["itens"] if self.solta else [])
+
+    def arquivo_corrigido(self, i):
+        with self.trava:
+            d = self.disco
+            if d and d.get("destino") == "navegador" and any(f["i"] == i and f["estado"] == "gravar" for f in d["faixas"]):
+                return Path(self.grupos[self.grupo]["itens"][i]["arquivo"])
+        return None
+
     # ---- baixar
+    def aplicar_pedido(self, pedido):
+        """Guarda o que a pessoa editou na tela e devolve as faixas marcadas."""
+        antigo = self.disco["artista"]
+        for campo in ("album", "artista", "ano", "genero"):
+            self.disco[campo] = str(pedido.get(campo, "")).strip()[:200]
+        por_i = {f["i"]: f for f in self.disco["faixas"]}
+        fila = []
+        for p in pedido.get("faixas", []):
+            f = por_i.get(p.get("i"))
+            if not f or not f.get("legivel", True):
+                continue
+            f["titulo"] = str(p.get("titulo", "")).strip()[:200] or f["titulo"]
+            base = FEAT.sub("", f["artista"])
+            if not self.disco["avulsas"] and self.disco["artista"] and norm(base) == norm(antigo):
+                f["artista"] = self.disco["artista"] + f["artista"][len(base):]  # preserva o "feat."
+            if self.disco["avulsas"]:
+                for campo in ("artista", "album", "genero"):
+                    f[campo] = str(p.get(campo, "")).strip()[:200]
+            if f["estado"] == "pronto" and pedido.get("tipo") == self.disco.get("tipo"):
+                continue
+            if p.get("marcada"):
+                f.update(estado="espera", pct=0, aviso="")
+                fila.append(f)
+            else:
+                f.update(estado="fora", pct=0, aviso="")
+        if not fila:
+            raise ErroAmigavel("Marque pelo menos uma música.")
+        return fila
+
     def baixar(self, pedido):
         with self.trava:
-            if self.fase not in ("pronto", "fim") or not self.disco:
+            if self.fase not in ("pronto", "fim") or not self.disco or self.disco["modo"] != "baixar":
                 raise ErroAmigavel("Cole um link primeiro.")
             if not shutil.which("ffmpeg"):
                 raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra o Tocaí de novo.")
-            for campo in ("album", "artista", "ano"):
-                self.disco[campo] = str(pedido.get(campo, "")).strip()[:200]
-            por_i = {f["i"]: f for f in self.disco["faixas"]}
-            fila = []
-            for p in pedido.get("faixas", []):
-                f = por_i.get(p.get("i"))
-                if not f:
-                    continue
-                f["titulo"] = str(p.get("titulo", "")).strip()[:200] or f["titulo"]
-                if f["estado"] == "pronto" and pedido.get("tipo") == self.disco.get("tipo"):
-                    continue
-                if p.get("marcada"):
-                    f.update(estado="espera", pct=0, aviso="")
-                    fila.append(f)
-                else:
-                    f.update(estado="fora", pct=0, aviso="")
-            if not fila:
-                raise ErroAmigavel("Marque pelo menos uma música.")
-            video = pedido.get("tipo") == "video"
-            self.disco["tipo"] = "video" if video else "musica"
+            fila = self.aplicar_pedido(pedido)
+            tipo = pedido.get("tipo") if pedido.get("tipo") in ("musica", "video", "ipod") else "musica"
+            self.disco["tipo"] = tipo
             nome = " - ".join(x for x in (self.disco["artista"], self.disco["album"]) if x)
             destino = Path(self.pasta) / (sanitize_filename(nome)[:120].strip(" .") or "Musicas")
             try:
@@ -432,14 +919,14 @@ class App:
             self.pasta_final = destino
             self.cancelar.clear()
             self.fase, self.erro = "baixando", ""
-        threading.Thread(target=self._baixar, args=(fila, video, destino), daemon=True).start()
+        threading.Thread(target=self._baixar, args=(fila, tipo, destino), daemon=True).start()
 
-    def _baixar(self, fila, video, destino):
+    def _baixar(self, fila, tipo, destino):
         temp = destino / ".tocai-temp"
         try:
             temp.mkdir(exist_ok=True)
             with ThreadPoolExecutor(SIMULTANEAS) as ex:
-                list(ex.map(lambda f: self._faixa(f, video, destino, temp), fila))
+                list(ex.map(lambda f: self._faixa(f, tipo, destino, temp), fila))
         except Exception:
             log.exception("baixar")
         finally:
@@ -447,7 +934,7 @@ class App:
             with self.trava:
                 self.fase = "fim"
 
-    def _faixa(self, f, video, destino, temp):
+    def _faixa(self, f, tipo, destino, temp):
         def muda(**k):
             with self.trava:
                 f.update(k)
@@ -458,20 +945,26 @@ class App:
             if d["status"] == "downloading":
                 total = d.get("total_bytes") or d.get("total_bytes_estimate") or 0
                 if total:
-                    muda(estado="baixando", pct=min(99, int(100 * d.get("downloaded_bytes", 0) / total)))
+                    muda(estado="baixando", pct=min(99, int((50 if ipod else 100) * d.get("downloaded_bytes", 0) / total)))
             elif d["status"] == "finished":
-                muda(estado="convertendo", pct=99)
+                muda(estado="convertendo", pct=50 if ipod else 99)
 
+        video, ipod = tipo != "musica", tipo == "ipod"
         if self.cancelar.is_set():
             return muda(estado="cancelada")
-        ext = "mp4" if video else "mp3"
-        nome = sanitize_filename(f"{f['num']:02} - {f['titulo']}")[:140].strip(" .")
+        ext = "m4v" if ipod else "mp4" if video else "mp3"
+        if self.disco["avulsas"]:
+            nome = f"{f['ordem']:02} - " + (f"{f['artista']} - " if f["artista"] else "") + f["titulo"]
+        else:
+            nome = f"{f['num']:02} - {f['titulo']}"
+        nome = sanitize_filename(nome)[:140].strip(" .")
         final = destino / f"{nome}.{ext}"
         if final.exists():
             return muda(estado="pronto", pct=100, aviso="Já estava na pasta")
         muda(estado="baixando", pct=0)
         opcoes = {
-            "format": "bestvideo+bestaudio/best" if video else "bestaudio/best",
+            "format": "bestvideo[height<=480]+bestaudio/best[height<=480]/best" if ipod
+            else "bestvideo+bestaudio/best" if video else "bestaudio/best",
             "outtmpl": str(temp).replace("%", "%%") + os.sep + f"{f['i']}.%(ext)s",
             "retries": MAX_RETRIES, "fragment_retries": MAX_RETRIES, "noplaylist": True,
             "quiet": True, "no_warnings": True, "noprogress": True, "logger": Registro(),
@@ -479,18 +972,27 @@ class App:
             "postprocessors": [] if video else [
                 {"key": "FFmpegExtractAudio", "preferredcodec": "mp3", "preferredquality": "192"}],
         }
-        if video:
+        if ipod:
+            opcoes["merge_output_format"] = "mkv"
+        elif video:
             opcoes["merge_output_format"] = "mp4"
             opcoes["postprocessors"] = [{"key": "FFmpegVideoRemuxer", "preferedformat": "mp4"}]
         try:
             with YoutubeDL(opcoes) as y:
-                y.extract_info(url_do_video(f["id"]), download=True)
+                info = y.extract_info(url_do_video(f["id"]), download=True)
             if self.cancelar.is_set():
                 return muda(estado="cancelada")
             arquivo = temp / f"{f['i']}.{ext}"
+            if ipod:
+                bruto = next(p for p in temp.glob(f"{f['i']}.*") if p.suffix not in (".part", ".ytdl"))
+                saida = temp / f"{f['i']}-ipod.m4v"
+                muda(estado="convertendo", pct=50)
+                converter_para_ipod(bruto, saida, info.get("duration") or f["segundos"],
+                                    lambda n: muda(estado="ipod", pct=50 + n // 2), self.cancelar)
+                arquivo = saida
             aviso = ""
             try:
-                self.etiquetar(arquivo, f, video)
+                self.etiquetar(arquivo, f)
             except Exception:
                 log.exception("tags")
                 aviso = "Baixou, mas sem as informações"
@@ -502,41 +1004,27 @@ class App:
             log.exception("faixa %s", f["id"])
             muda(estado="erro", pct=0, aviso=traduzir_erro(e))
 
-    def etiquetar(self, arquivo, f, video):
+    def etiquetar(self, arquivo, f):
         with self.trava:
             d, capa = dict(self.disco), self.capa
-        artista = f["artista"] or d["artista"]
-        png = bool(capa) and capa[:4] == b"\x89PNG"
-        total = d["total"] if d["total"] >= f["num"] else 0
-        if video:
-            m = MP4(arquivo)
-            m["\xa9nam"], m["\xa9ART"], m["aART"], m["\xa9alb"] = f["titulo"], artista, d["artista"], d["album"]
-            m["trkn"] = [(f["num"], total)]
-            if d["ano"]:
-                m["\xa9day"] = d["ano"]
-            if capa:
-                m["covr"] = [MP4Cover(capa, MP4Cover.FORMAT_PNG if png else MP4Cover.FORMAT_JPEG)]
-            m.save()
-            return
-        t = ID3()
-        for classe, valor in ((TIT2, f["titulo"]), (TPE1, artista), (TPE2, d["artista"]), (TALB, d["album"]),
-                              (TRCK, f"{f['num']}/{total}" if total else str(f["num"])), (TDRC, d["ano"])):
-            if valor:
-                t.add(classe(encoding=1, text=valor))
-        if capa:
-            t.add(APIC(encoding=0, mime="image/png" if png else "image/jpeg", type=3, desc="", data=capa))
-        t.update_to_v23()
-        t.save(arquivo, v2_version=3)
+            if d["avulsas"]:
+                achou = f.get("achou")
+                capa = self.capas.get(f["i"]) if achou else None
+                if not capa and d["modo"] == "baixar":
+                    capa = miniatura(f["id"])
+        if d["avulsas"]:
+            dados = {c: f.get(c) for c in ("titulo", "artista", "artista_album", "album", "ano", "genero", "num", "total")}
+            dados["artista_album"] = dados["artista_album"] or dados["artista"]
+            if d["modo"] == "baixar" and not f.get("achou"):
+                dados["num"] = None
+        else:
+            dados = {"titulo": f["titulo"], "artista": f["artista"] or d["artista"], "artista_album": d["artista"],
+                     "album": d["album"], "ano": d["ano"], "genero": d["genero"], "num": f["num"], "total": d["total"]}
+        gravar_tags(arquivo, dados, capa)
 
     # ---- pasta
     def escolher_pasta(self):
-        saida = DADOS / f"pasta-{secrets.token_hex(4)}.txt"
-        programa = [sys.executable] if EXECUTAVEL else [sys.executable, os.path.abspath(__file__)]
-        try:
-            subprocess.run([*programa, "--pasta", self.pasta, str(saida)], creationflags=SEM_JANELA)
-            nova = saida.read_text("utf-8").strip() if saida.exists() else ""
-        finally:
-            saida.unlink(missing_ok=True)
+        nova = (perguntar("pasta", self.pasta) or [""])[0]
         if nova and Path(nova).is_dir():
             with self.trava:
                 self.pasta = str(Path(nova))
@@ -590,6 +1078,9 @@ class Rotas(BaseHTTPRequestHandler):
             return None
         return u.path
 
+    def parametro(self, nome):
+        return urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get(nome, [""])[0]
+
     def do_GET(self):
         rota = self.liberado()
         if rota == "/":
@@ -597,8 +1088,20 @@ class Rotas(BaseHTTPRequestHandler):
         elif rota == "/estado":
             app.ultima_batida, app.fechar_em = time.time(), None
             self.responder(200, app.estado())
-        elif rota == "/capa" and app.capa:
-            self.responder(200, app.capa, "image/png" if app.capa[:4] == b"\x89PNG" else "image/jpeg")
+        elif rota == "/capa":
+            i = self.parametro("i")
+            capa = app.capas.get(int(i)) if i.isdigit() else app.capa
+            if not capa:
+                return self.responder(404, {"erro": "Sem capa."})
+            self.responder(200, capa, "image/png" if capa[:4] == b"\x89PNG" else "image/jpeg")
+        elif rota == "/arquivo" and self.parametro("i").isdigit() and app.arquivo_corrigido(int(self.parametro("i"))):
+            arquivo = app.arquivo_corrigido(int(self.parametro("i")))
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Content-Length", str(arquivo.stat().st_size))
+            self.end_headers()
+            with open(arquivo, "rb") as f:
+                shutil.copyfileobj(f, self.wfile, 1 << 20)
         elif rota:
             self.responder(404, {"erro": "Não encontrado."})
 
@@ -608,6 +1111,9 @@ class Rotas(BaseHTTPRequestHandler):
             return
         try:
             tamanho = int(self.headers.get("Content-Length") or 0)
+            if rota == "/solta":
+                app.soltar_arquivo(self.parametro("nome"), self.rfile, tamanho)
+                return self.responder(200, {})
             if tamanho > MAX_CORPO:
                 raise ErroAmigavel("Essa imagem é grande demais.")
             dados = json.loads(self.rfile.read(tamanho) or b"{}")
@@ -615,6 +1121,18 @@ class Rotas(BaseHTTPRequestHandler):
                 app.analisar(dados.get("url"))
             elif rota == "/baixar":
                 app.baixar(dados)
+            elif rota == "/escolher":
+                app.escolher(dados.get("oque") == "pasta")
+            elif rota == "/solta-inicio":
+                app.soltar_inicio()
+            elif rota == "/solta-fim":
+                app.soltar_fim()
+            elif rota == "/grupo":
+                app.trocar_grupo(dados.get("n"))
+            elif rota == "/corrigir":
+                app.corrigir(dados)
+            elif rota == "/gravada":
+                app.gravada(dados.get("i"), bool(dados.get("ok")))
             elif rota == "/cancelar":
                 app.cancelar.set()
             elif rota == "/capa":
@@ -647,24 +1165,28 @@ def abrir_janela(url):
             for exe in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
                 caminho = Path(os.environ.get(base, "")) / exe
                 if os.environ.get(base) and caminho.exists():
-                    subprocess.Popen([str(caminho), f"--app={url}", "--window-size=1120,780"])
+                    subprocess.Popen([str(caminho), f"--app={url}", "--window-size=1120,840"])
                     return
     webbrowser.open(url)
 
 
-def janela_da_pasta(inicial, saida):
+def janela_de_escolha(oque, inicial, saida):
     """Roda em um processo separado, porque o tkinter exige a thread principal."""
     import tkinter
     from tkinter import filedialog
     raiz = tkinter.Tk()
     raiz.withdraw()
     raiz.attributes("-topmost", True)
-    Path(saida).write_text(filedialog.askdirectory(initialdir=inicial, title="Onde salvar"), "utf-8")
+    if oque == "pasta":
+        r = [filedialog.askdirectory(initialdir=inicial, title="Escolha a pasta")]
+    else:
+        r = filedialog.askopenfilenames(initialdir=inicial, title="Escolha as músicas", filetypes=[
+            ("Músicas e vídeos", " ".join("*" + e for e in sorted(EXTENSOES))), ("Todos os arquivos", "*.*")])
+    Path(saida).write_text(json.dumps([x for x in r if x], ensure_ascii=False), "utf-8")
 
 
 def autoteste(saida):
     """Confere, sem internet, se o executavel saiu completo. Usado na compilacao."""
-    import tempfile
     import tkinter  # noqa: F401
     import yt_dlp_ejs  # noqa: F401
     linhas = []
@@ -672,10 +1194,20 @@ def autoteste(saida):
         mp3 = Path(t) / "teste.mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-b:a", "192k", str(mp3)],
                        check=True, creationflags=SEM_JANELA)
-        app.disco = {"album": "Álbum", "artista": "Artista", "ano": "2026", "total": 1}
-        app.etiquetar(mp3, {"titulo": "Canção", "artista": "", "num": 1}, False)
-        assert str(ID3(mp3)["TIT2"]) == "Canção"
+        gravar_tags(mp3, {"titulo": "Canção", "genero": "Forró", "num": 1}, None)
+        lidas = ler_tags(mp3)
+        assert (lidas["titulo"], lidas["genero"], lidas["num"]) == ("Canção", "Forró", 1), lidas
         linhas.append("mp3 e tags ok")
+        origem, ipod = Path(t) / "v.mkv", Path(t) / "v.m4v"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "testsrc=duration=2:size=1280x720:rate=60",
+                        "-f", "lavfi", "-i", "sine=duration=2", "-c:v", "mpeg4", "-c:a", "aac", str(origem)],
+                       check=True, creationflags=SEM_JANELA)
+        converter_para_ipod(origem, ipod, 2, lambda n: None, threading.Event())
+        gravar_tags(ipod, {"titulo": "Vídeo"}, None)
+        r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,profile,width,height,level",
+                            "-of", "csv=p=0", str(ipod)], capture_output=True, text=True, creationflags=SEM_JANELA)
+        assert "h264" in r.stdout and "Baseline" in r.stdout and "640,360" in r.stdout, r.stdout
+        linhas.append("video de ipod ok: " + r.stdout.strip().replace("\n", " / "))
     with YoutubeDL({"quiet": True, "js_runtimes": {"deno": {}, "quickjs": {}}}) as y:
         motores = {n: r.info.version for n, r in y._js_runtimes.items() if r and r.info}
         assert motores, "sem motor de JavaScript"
@@ -705,13 +1237,15 @@ def main():
         if app.fase != "baixando":
             break
         time.sleep(0.5)
+    if app.solta:
+        shutil.rmtree(app.solta["pasta"], ignore_errors=True)
     servidor.shutdown()
 
 
 if __name__ == "__main__":
     try:
-        if sys.argv[1:2] == ["--pasta"]:
-            janela_da_pasta(*sys.argv[2:4])
+        if sys.argv[1:2] == ["--escolher"]:
+            janela_de_escolha(*sys.argv[2:5])
         elif sys.argv[1:2] == ["--autoteste"]:
             autoteste(sys.argv[2])
         else:
