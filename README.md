@@ -2,23 +2,30 @@
 
 *by HTR*
 
-Baixa músicas e playlists do YouTube para o PC já com nome, artista, álbum, número da faixa, ano e capa gravados no arquivo.
+**Cole o link, aperte o botão, toca aí.** O Tocaí baixa músicas e playlists do YouTube para o PC e já entrega tudo organizado: nome, artista, álbum, número da faixa, ano e capa gravados dentro de cada arquivo.
+
+O visual é uma homenagem aos tocadores de música de bolso dos anos 2000.
+
+![Tela do Tocaí baixando um álbum de exemplo](tela.png)
+
+## O que ele faz
+
+- **Reconhece o disco.** Procura álbum, ano, ordem das faixas e capa no iTunes e no Deezer. Se não achar, usa os dados e a miniatura do YouTube.
+- **Mostra antes de baixar.** Você corrige nomes, troca a capa e desmarca o que não quer.
+- **Avisa o que falta.** Mostra quais faixas do disco não estão na playlist e quais não são do disco.
+- **Baixa em MP3 ou MP4.** Música em 192 kbps ou vídeo na melhor qualidade disponível.
+- **Arruma as pastas.** Tudo vai para `Músicas\Tocai\Artista - Álbum`, ou para onde você escolher.
+- **Tem a sua cor.** Azul, rosa, roxo ou grafite.
 
 ## Como usar
 
-1. Baixe o `Tocai.exe` em **Releases** e abra com dois cliques. Não precisa instalar nada.
+1. Baixe o `Tocai.exe` em [Releases](../../releases) e abra com dois cliques. Não precisa instalar nada.
 2. Cole o link de uma música ou playlist.
-3. Confira a lista, corrija o que quiser e clique em **Baixar**.
+3. Confira a lista e aperte **Baixar**.
 
-As músicas vão para `Músicas\Tocai\Artista - Álbum`. Dá para trocar a pasta na própria janela.
+O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital.
 
-O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital paga.
-
-## Como funciona
-
-- O álbum, a ordem das faixas e a capa são conferidos no iTunes e no Deezer. Se o disco não estiver lá, o Tocaí usa os dados e a miniatura do YouTube.
-- Faixas que faltam na playlist, ou que não são do disco oficial, aparecem marcadas na lista.
-- MP3 em 192 kbps ou vídeo em MP4.
+Se ainda não houver um executável em Releases, gere o seu: baixe o código, dê dois cliques em `compilar.bat` e pegue o `Tocai.exe` na pasta `dist`. Precisa ter o [Python](https://www.python.org/downloads/) instalado.
 
 ## Rodar pelo código
 
@@ -29,17 +36,13 @@ pip install -r requirements.txt
 python tocai.py
 ```
 
-## Gerar o executável
-
-No Windows, dê dois cliques em `compilar.bat`. O `Tocai.exe` sai na pasta `dist`. O GitHub também compila sozinho, em **Actions**.
-
 ## Parou de baixar?
 
-O YouTube muda com frequência e o yt-dlp precisa acompanhar. Em **Actions**, rode **Compilar Tocai.exe** de novo, ou use o `compilar.bat`: o executável sai com a versão mais nova.
+O YouTube muda com frequência e o yt-dlp precisa acompanhar. Rode o `compilar.bat` de novo, ou **Compilar Tocai.exe** em **Actions**: o executável sai com a versão mais nova.
 
 ## Uso responsável
 
-Baixe só o que você tem direito de baixar e respeite os termos do YouTube.
+Projeto pessoal, sem ligação com o YouTube. Baixe só o que você tem direito de baixar e respeite os termos do serviço.
 
 ## Créditos e licença
 
