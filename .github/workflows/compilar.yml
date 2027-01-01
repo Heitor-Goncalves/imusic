@@ -1,4 +1,4 @@
-name: Compilar Tocai.exe
+name: Compilar iMusic.exe
 
 on:
   push:
@@ -36,28 +36,28 @@ jobs:
 
       - name: Compilar
         run: >
-          pyinstaller --noconfirm --onefile --windowed --name Tocai --icon tocai.ico
-          --add-data "tocai.html;." --add-data "LICENSE;." --add-data "licencas;licencas"
+          pyinstaller --noconfirm --onefile --windowed --name iMusic --icon imusic.ico
+          --add-data "imusic.html;." --add-data "LICENSE;." --add-data "licencas;licencas"
           --add-binary "bin/ffmpeg.exe;bin" --add-binary "bin/ffprobe.exe;bin" --add-binary "bin/qjs.exe;bin"
-          --collect-all yt_dlp_ejs tocai.py
+          --collect-all yt_dlp_ejs imusic.py
 
       - name: Testar o executavel
         run: |
           $env:PATH = "C:\Windows\System32;C:\Windows"
           $saida = "$env:RUNNER_TEMP\teste.txt"
-          $p = Start-Process dist\Tocai.exe -ArgumentList "--autoteste", $saida -PassThru
+          $p = Start-Process dist\iMusic.exe -ArgumentList "--autoteste", $saida -PassThru
           if (-not $p.WaitForExit(180000)) { $p.Kill(); throw "O executavel travou" }
-          if (Test-Path $saida) { Get-Content $saida } else { Get-Content "$env:LOCALAPPDATA\Tocai\tocai.log" -ErrorAction SilentlyContinue; throw "Autoteste falhou" }
-          "{0:N0} MB" -f ((Get-Item dist\Tocai.exe).Length / 1MB)
+          if (Test-Path $saida) { Get-Content $saida } else { Get-Content "$env:LOCALAPPDATA\iMusic\imusic.log" -ErrorAction SilentlyContinue; throw "Autoteste falhou" }
+          "{0:N0} MB" -f ((Get-Item dist\iMusic.exe).Length / 1MB)
 
       - uses: actions/upload-artifact@v4
         with:
-          name: Tocai
-          path: dist/Tocai.exe
+          name: iMusic
+          path: dist/iMusic.exe
 
       - name: Publicar versao
         run: |
-          $v = "v" + (Select-String -Path tocai.py -Pattern '^VERSAO = "(.+)"').Matches[0].Groups[1].Value
+          $v = "v" + (Select-String -Path imusic.py -Pattern '^VERSAO = "(.+)"').Matches[0].Groups[1].Value
           gh release view $v *> $null
-          if ($LASTEXITCODE -eq 0) { gh release upload $v dist/Tocai.exe --clobber }
-          else { gh release create $v dist/Tocai.exe --title "Tocai $v" --notes "Baixe o Tocai.exe e abra com dois cliques." }
+          if ($LASTEXITCODE -eq 0) { gh release upload $v dist/iMusic.exe --clobber }
+          else { gh release create $v dist/iMusic.exe --title "iMusic $v" --notes "Baixe o iMusic.exe e abra com dois cliques." }

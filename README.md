@@ -1,12 +1,12 @@
-# Tocaí
+# iMusic
 
 *by HTR*
 
-**Cole o link, aperte o botão, toca aí.** O Tocaí baixa músicas e playlists do YouTube para o PC e já entrega tudo organizado: nome, artista, álbum, número da faixa, ano e capa gravados dentro de cada arquivo.
+**Cole o link, aperte o botão e a música chega pronta.** O iMusic baixa músicas e playlists do YouTube para o PC com nome, artista, álbum, gênero, número da faixa, ano e capa gravados em cada arquivo. Também arruma as músicas que você já tem e converte vídeos para o iPod.
 
-O visual é uma homenagem aos tocadores de música de bolso dos anos 2000.
+O visual é uma homenagem aos tocadores de música para computador de 2010. A janela se adapta a qualquer tamanho.
 
-![Tela do Tocaí baixando um álbum de exemplo](tela.png)
+![Tela do iMusic baixando um álbum de exemplo](tela.png)
 
 ## O que ele faz
 
@@ -42,7 +42,7 @@ Os outros modelos (Shuffle, Mini e Nano 1ª, 2ª e 6ª) não tocam vídeo.
 
 ## Como usar
 
-1. Baixe o `Tocai.exe` em [Releases](../../releases) e abra com dois cliques. Não precisa instalar nada.
+1. Baixe o `iMusic.exe` em [Releases](../../releases) e abra com dois cliques. Não precisa instalar nada.
 2. Cole o link de uma música ou playlist.
 3. Confira a lista e aperte **Baixar**.
 
@@ -50,7 +50,7 @@ Usa iTunes? Escolha a pasta `Adicionar Automaticamente ao iTunes` e tudo já ent
 
 O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital.
 
-Se ainda não houver um executável em Releases, gere o seu: baixe o código, dê dois cliques em `compilar.bat` e pegue o `Tocai.exe` na pasta `dist`. Precisa ter o [Python](https://www.python.org/downloads/) instalado.
+Se ainda não houver um executável em Releases, gere o seu: baixe o código, dê dois cliques em `compilar.bat` e pegue o `iMusic.exe` na pasta `dist`. Precisa ter o [Python](https://www.python.org/downloads/) instalado.
 
 ## Rodar pelo código
 
@@ -58,19 +58,19 @@ Precisa de Python 3.11 ou mais novo e do ffmpeg.
 
 ```
 pip install -r requirements.txt
-python tocai.py
+python imusic.py
 ```
 
 ## Parou de baixar?
 
-O YouTube muda com frequência e o yt-dlp precisa acompanhar. Rode o `compilar.bat` de novo, ou **Compilar Tocai.exe** em **Actions**: o executável sai com a versão mais nova.
+O YouTube muda com frequência e o yt-dlp precisa acompanhar. Rode o `compilar.bat` de novo, ou **Compilar iMusic.exe** em **Actions**: o executável sai com a versão mais nova.
 
 ## Uso responsável
 
-Projeto pessoal, sem ligação com o YouTube. Baixe só o que você tem direito de baixar e respeite os termos do serviço.
+Projeto pessoal, sem ligação com a Apple, o YouTube ou outros programas de mesmo nome. Baixe só o que você tem direito de baixar e respeite os termos do serviço.
 
 ## Créditos e licença
 
-Feito com [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Mutagen](https://github.com/quodlibet/mutagen), [FFmpeg](https://ffmpeg.org) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). As opções de download seguem o projeto [Download-Simply-Videos-From-YouTube](https://github.com/pH-7/Download-Simply-Videos-From-YouTube), de Pierre-Henry Soria (MIT). Fonte Bricolage Grotesque (OFL).
+Feito com [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Mutagen](https://github.com/quodlibet/mutagen), [FFmpeg](https://ffmpeg.org) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). As opções de download seguem o projeto [Download-Simply-Videos-From-YouTube](https://github.com/pH-7/Download-Simply-Videos-From-YouTube), de Pierre-Henry Soria (MIT). Fonte Open Sans (OFL).
 
 Licença: GPL-3.0.

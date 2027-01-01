@@ -1,4 +1,4 @@
-"""Tocai: janela para baixar musicas do YouTube ja com nome, album e capa.
+"""iMusic: janela para baixar musicas do YouTube ja com nome, album e capa.
 
 Usa o yt-dlp. As opcoes de download seguem o projeto
 Download-Simply-Videos-From-YouTube, de Pierre-Henry Soria (licenca MIT).
@@ -34,7 +34,10 @@ from yt_dlp.utils import DownloadCancelled, sanitize_filename
 
 EXECUTAVEL = getattr(sys, "frozen", False)
 RECURSOS = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
-DADOS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "Tocai"
+DADOS = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share") / "iMusic"
+if not DADOS.exists() and (DADOS.parent / "Tocai" / "config.json").exists():  # nome antigo do programa
+    DADOS.mkdir(parents=True)
+    shutil.copy2(DADOS.parent / "Tocai" / "config.json", DADOS / "config.json")
 DADOS.mkdir(parents=True, exist_ok=True)
 # O executavel leva o ffmpeg e o motor de JavaScript dentro da pasta "bin".
 os.environ["PATH"] = str(RECURSOS / "bin") + os.pathsep + os.environ.get("PATH", "")
@@ -61,12 +64,12 @@ IPODS = {
     "touch5": {"nome": "iPod Touch 5ª a 7ª", "larg": 1920, "alt": 1080, "perfil": "main", "nivel": "4.0", "kbps": 8000},
     "video": {"nome": "iPod Video 5ª", "larg": 320, "alt": 240, "perfil": "baseline", "nivel": "1.3", "kbps": 700},
 }
-VERSAO = "1.2.0"
+VERSAO = "2.0.0"
 logging.basicConfig(
-    filename=DADOS / "tocai.log", encoding="utf-8", level=logging.INFO,
+    filename=DADOS / "imusic.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
 )
-log = logging.getLogger("tocai")
+log = logging.getLogger("imusic")
 
 
 class ErroAmigavel(Exception):
@@ -533,7 +536,7 @@ def levar(arquivo, pasta):
     "Adicionar Automaticamente ao iTunes" e puxa qualquer musica que aparece nela, mesmo pela metade.
     """
     pasta.mkdir(parents=True, exist_ok=True)
-    provisorio = pasta / f"{secrets.token_hex(6)}.tocai"
+    provisorio = pasta / f"{secrets.token_hex(6)}.imusic"
     try:
         shutil.move(arquivo, provisorio)
     except BaseException:
@@ -572,7 +575,7 @@ class App:
         self.grupo = 0
         self.itens_ipod = []  # arquivos da aba Para iPod
         self.solta = None    # pasta temporaria dos arquivos arrastados
-        self.pasta = str(Path.home() / "Music" / "Tocai")
+        self.pasta = str(Path.home() / "Music" / "iMusic")
         self.cor = "azul"
         self.ipod = "classic"
         try:
@@ -867,7 +870,7 @@ class App:
                 it = g["itens"][f["i"]]
                 origem = Path(it["arquivo"])
                 # grava em uma copia ao lado e so entao troca, para nunca deixar o original pela metade
-                copia = origem.with_name(f".tocai-{secrets.token_hex(4)}{origem.suffix}")
+                copia = origem.with_name(f".imusic-{secrets.token_hex(4)}{origem.suffix}")
                 try:
                     shutil.copy2(origem, copia)
                     self.etiquetar(copia, f)
@@ -908,7 +911,7 @@ class App:
         if itens and len(itens) > MAX_ARQUIVOS:
             raise ErroAmigavel(f"São {len(itens)} arquivos. Mande até {MAX_ARQUIVOS} por vez.")
         if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
-            raise ErroAmigavel("Falta o ffmpeg, que converte os arquivos. Instale e abra o Tocaí de novo.")
+            raise ErroAmigavel("Falta o ffmpeg, que converte os arquivos. Instale e abra o iMusic de novo.")
         with self.trava:
             self.ocupado()
             if itens:
@@ -938,7 +941,7 @@ class App:
         threading.Thread(target=self._converter, args=(fila, self.ipod, self.pasta_final), daemon=True).start()
 
     def _converter(self, fila, modelo, destino):
-        temp = Path(tempfile.mkdtemp(prefix="tocai-"))
+        temp = Path(tempfile.mkdtemp(prefix="imusic-"))
         try:
             with ThreadPoolExecutor(2) as ex:
                 list(ex.map(lambda f: self._converter_um(f, self.itens_ipod[f["i"]], modelo, destino, temp), fila))
@@ -1004,7 +1007,7 @@ class App:
             self.ocupado()
             if self.solta:
                 shutil.rmtree(self.solta["pasta"], ignore_errors=True)
-            self.solta = {"pasta": Path(tempfile.mkdtemp(prefix="tocai-")), "itens": [],
+            self.solta = {"pasta": Path(tempfile.mkdtemp(prefix="imusic-")), "itens": [],
                           "modo": "ipod" if modo == "ipod" else "corrigir"}
 
     def soltar_arquivo(self, rel, leitor, tamanho):
@@ -1072,7 +1075,7 @@ class App:
             if self.fase not in ("pronto", "fim") or not self.disco or self.disco["modo"] != "baixar":
                 raise ErroAmigavel("Cole um link primeiro.")
             if not shutil.which("ffmpeg"):
-                raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra o Tocaí de novo.")
+                raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra o iMusic de novo.")
             tipo = pedido.get("tipo") if pedido.get("tipo") in ("musica", "video", "ipod") else "musica"
             tipo = "ipod-" + self.ipod if tipo == "ipod" else tipo
             fila = self.aplicar_pedido({**pedido, "tipo": tipo})
@@ -1090,7 +1093,7 @@ class App:
         threading.Thread(target=self._baixar, args=(fila, tipo, destino), daemon=True).start()
 
     def _baixar(self, fila, tipo, destino):
-        temp = Path(tempfile.mkdtemp(prefix="tocai-"))
+        temp = Path(tempfile.mkdtemp(prefix="imusic-"))
         try:
             with ThreadPoolExecutor(SIMULTANEAS) as ex:
                 list(ex.map(lambda f: self._faixa(f, tipo, destino, temp), fila))
@@ -1259,7 +1262,7 @@ class Rotas(BaseHTTPRequestHandler):
     def do_GET(self):
         rota = self.liberado()
         if rota == "/":
-            self.responder(200, (RECURSOS / "tocai.html").read_bytes(), "text/html; charset=utf-8")
+            self.responder(200, (RECURSOS / "imusic.html").read_bytes(), "text/html; charset=utf-8")
         elif rota == "/estado":
             app.ultima_batida, app.fechar_em = time.time(), None
             self.responder(200, app.estado())
@@ -1344,7 +1347,7 @@ def abrir_janela(url):
             for exe in (r"Microsoft\Edge\Application\msedge.exe", r"Google\Chrome\Application\chrome.exe"):
                 caminho = Path(os.environ.get(base, "")) / exe
                 if os.environ.get(base) and caminho.exists():
-                    subprocess.Popen([str(caminho), f"--app={url}", "--window-size=1120,840"])
+                    subprocess.Popen([str(caminho), f"--app={url}", "--window-size=1120,760"])
                     return
     webbrowser.open(url)
 
@@ -1395,7 +1398,7 @@ def autoteste(saida):
     servidor = ThreadingHTTPServer(("127.0.0.1", 0), Rotas)
     threading.Thread(target=servidor.serve_forever, daemon=True).start()
     with urllib.request.urlopen(f"http://127.0.0.1:{servidor.server_port}/?t={TOKEN}") as r:
-        assert "Tocaí".encode() in r.read()
+        assert "iMusic".encode() in r.read()
     linhas.append("janela ok")
     Path(saida).write_text("\n".join(linhas), "utf-8")
 
@@ -1431,5 +1434,5 @@ if __name__ == "__main__":
         else:
             main()
     except Exception:
-        log.exception("o Tocai parou")
+        log.exception("o iMusic parou")
         raise
