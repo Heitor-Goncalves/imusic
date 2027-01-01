@@ -49,7 +49,19 @@ MAX_CORPO = 16 * 1024 * 1024
 MAX_ARQUIVO = 4 * 1024 ** 3
 MAX_ARQUIVOS = 1000
 EXTENSOES = {".mp3", ".m4a", ".mp4", ".m4v", ".flac", ".ogg", ".opus"}
-VERSAO = "1.1.0"
+EXTENSOES_IPOD = EXTENSOES | {".mkv", ".webm", ".avi", ".mov", ".wmv", ".flv", ".mpg", ".mpeg", ".ts", ".3gp",
+                              ".wav", ".aif", ".aiff", ".wma", ".aac"}
+# Limites de video de cada aparelho, conforme as especificacoes tecnicas da Apple.
+IPODS = {
+    "classic": {"nome": "iPod Classic", "larg": 640, "alt": 480, "perfil": "baseline", "nivel": "3.0", "kbps": 1500},
+    "nano3": {"nome": "iPod Nano 3ª a 5ª", "larg": 640, "alt": 480, "perfil": "baseline", "nivel": "3.0", "kbps": 1500},
+    "nano7": {"nome": "iPod Nano 7ª", "larg": 720, "alt": 576, "perfil": "main", "nivel": "3.0", "kbps": 2000},
+    "touch1": {"nome": "iPod Touch 1ª a 3ª", "larg": 640, "alt": 480, "perfil": "baseline", "nivel": "3.0", "kbps": 1500},
+    "touch4": {"nome": "iPod Touch 4ª", "larg": 1280, "alt": 720, "perfil": "main", "nivel": "3.1", "kbps": 4000},
+    "touch5": {"nome": "iPod Touch 5ª a 7ª", "larg": 1920, "alt": 1080, "perfil": "main", "nivel": "4.0", "kbps": 8000},
+    "video": {"nome": "iPod Video 5ª", "larg": 320, "alt": 240, "perfil": "baseline", "nivel": "1.3", "kbps": 700},
+}
+VERSAO = "1.2.0"
 logging.basicConfig(
     filename=DADOS / "tocai.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
@@ -395,24 +407,48 @@ def nome_do_arquivo(nome):
 
 # ---------------------------------------------------------------- video de iPod
 
-def codificador_h264():
+def codificador_h264(m):
     lista = subprocess.run(["ffmpeg", "-hide_banner", "-encoders"], capture_output=True, text=True,
                            creationflags=SEM_JANELA).stdout
+    taxa = [f"{m['kbps']}k", f"{m['kbps'] * 2}k"]
     if " libx264 " in lista:
-        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", "1500k", "-bufsize", "3000k",
-                "-profile:v", "baseline", "-level", "3.0"]
+        return ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-maxrate", taxa[0], "-bufsize", taxa[0],
+                "-profile:v", m["perfil"], "-level", m["nivel"]]
     if " libopenh264 " in lista:
-        return ["-c:v", "libopenh264", "-profile:v", "constrained_baseline", "-b:v", "1200k", "-maxrate", "1500k"]
-    return ["-c:v", "h264_mf", "-b:v", "1200k"]
+        return ["-c:v", "libopenh264", "-profile:v", "constrained_baseline" if m["perfil"] == "baseline" else "main",
+                "-b:v", f"{int(m['kbps'] * .8)}k", "-maxrate", taxa[0]]
+    return ["-c:v", "h264_mf", "-b:v", f"{int(m['kbps'] * .8)}k"]
 
 
-def converter_para_ipod(origem, destino, segundos, avancar, cancelar):
-    """H.264 Baseline ate 640x480 e 30 quadros, com audio AAC: o que o iPod com video toca."""
-    comando = ["ffmpeg", "-v", "error", "-nostdin", "-y", "-i", str(origem), "-map", "0:v:0", "-map", "0:a:0?",
-               "-vf", "scale=w='min(640,iw)':h='min(480,ih)':force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
-               "-fpsmax", "30", "-pix_fmt", "yuv420p", *codificador_h264(),
-               "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-ar", "44100",
-               "-movflags", "+faststart", "-f", "ipod", "-progress", "pipe:1", str(destino)]
+def sondar(arquivo):
+    """Diz se o arquivo tem video de verdade (capa nao conta) e quantos segundos dura."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-show_entries",
+                        "format=duration:stream=codec_type:stream_disposition=attached_pic", "-of", "json", str(arquivo)],
+                       capture_output=True, text=True, encoding="utf-8", errors="replace", creationflags=SEM_JANELA)
+    d = json.loads(r.stdout or "{}")
+    faixas = d.get("streams") or []
+    video = any(f.get("codec_type") == "video" and not (f.get("disposition") or {}).get("attached_pic") for f in faixas)
+    if not video and not any(f.get("codec_type") == "audio" for f in faixas):
+        raise ErroAmigavel("Não tem música nem vídeo")
+    try:
+        return video, float((d.get("format") or {}).get("duration") or 0)
+    except ValueError:
+        return video, 0
+
+
+def converter_para_ipod(origem, destino, segundos, avancar, cancelar, modelo="classic"):
+    """H.264 e AAC dentro dos limites do modelo escolhido, ate 30 quadros por segundo."""
+    m = IPODS[modelo]
+    rodar_ffmpeg(["-i", str(origem), "-map", "0:V:0", "-map", "0:a:0?", "-vf",
+                  f"scale=w='min({m['larg']},iw)':h='min({m['alt']},ih)'"
+                  ":force_original_aspect_ratio=decrease:force_divisible_by=2,setsar=1",
+                  "-fpsmax", "30", "-pix_fmt", "yuv420p", *codificador_h264(m),
+                  "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-ar", "44100",
+                  "-movflags", "+faststart", "-f", "ipod", str(destino)], segundos, avancar, cancelar)
+
+
+def rodar_ffmpeg(argumentos, segundos, avancar, cancelar):
+    comando = ["ffmpeg", "-v", "error", "-nostdin", "-y", *argumentos[:-1], "-progress", "pipe:1", argumentos[-1]]
     p = subprocess.Popen(comando, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                          encoding="utf-8", errors="replace", creationflags=SEM_JANELA)
     ultimas = []
@@ -461,6 +497,7 @@ def traduzir_erro(erro):
         (("sign in", "confirm your age", "not a bot"), "O YouTube pediu login"),
         (("not available in your country", "geo"), "Bloqueado no seu país"),
         (("unavailable", "removed", "does not exist"), "Não está mais disponível"),
+        (("unable to obtain file audio codec",), "Não consegui ler o áudio baixado. Tente de novo"),
         (("ffmpeg", "ffprobe"), "O ffmpeg falhou ou não está instalado"),
         (("403", "forbidden"), "O YouTube recusou. Tente de novo mais tarde"),
         (("getaddrinfo", "timed out", "urlopen", "connection"), "Sem conexão com a internet"),
@@ -487,6 +524,22 @@ def ler_youtube(url):
 
 def url_do_video(video_id):
     return "https://www.youtube.com/watch?v=" + video_id
+
+
+def levar(arquivo, pasta):
+    """Leva o arquivo pronto para a pasta final com um nome provisorio; quem chama so renomeia.
+
+    Todo o trabalho acontece fora da pasta escolhida porque o iTunes vigia a pasta
+    "Adicionar Automaticamente ao iTunes" e puxa qualquer musica que aparece nela, mesmo pela metade.
+    """
+    pasta.mkdir(parents=True, exist_ok=True)
+    provisorio = pasta / f"{secrets.token_hex(6)}.tocai"
+    try:
+        shutil.move(arquivo, provisorio)
+    except BaseException:
+        provisorio.unlink(missing_ok=True)
+        raise
+    return provisorio
 
 
 # ---------------------------------------------------------------- aplicativo
@@ -517,13 +570,17 @@ class App:
         self.capas = {}      # capas das musicas avulsas, por indice da faixa
         self.grupos = []     # albuns encontrados na aba Corrigir tags
         self.grupo = 0
+        self.itens_ipod = []  # arquivos da aba Para iPod
         self.solta = None    # pasta temporaria dos arquivos arrastados
         self.pasta = str(Path.home() / "Music" / "Tocai")
         self.cor = "azul"
+        self.ipod = "classic"
         try:
             config = json.loads(CONFIG.read_text("utf-8"))
             if config.get("cor") in CORES:
                 self.cor = config["cor"]
+            if config.get("ipod") in IPODS:
+                self.ipod = config["ipod"]
             salva = config.get("pasta", "")
             if salva and Path(salva).is_dir():
                 self.pasta = salva
@@ -534,7 +591,7 @@ class App:
         with self.trava:
             return {"fase": self.fase, "erro": self.erro, "versao": self.versao, "disco": self.disco,
                     "grupos": [{"nome": g["nome"], "qtd": len(g["itens"]), "feito": g["feito"]} for g in self.grupos],
-                    "grupo": self.grupo, "avulsas": sorted(self.capas),
+                    "grupo": self.grupo, "ipod": self.ipod, "avulsas": sorted(self.capas),
                     "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta, "cor": self.cor,
                     "ffmpeg": bool(shutil.which("ffmpeg"))}
 
@@ -645,19 +702,27 @@ class App:
         if self.fase in ("lendo", "baixando"):
             raise ErroAmigavel("Espere terminar o que já está em andamento.")
 
-    def escolher(self, pasta):
+    def escolher(self, pasta, modo="corrigir"):
         self.ocupado()
-        escolhidos = perguntar("pasta" if pasta else "arquivos", self.pasta)
+        escolhidos = perguntar("pasta" if pasta else "ipod" if modo == "ipod" else "arquivos", self.pasta)
         if not escolhidos:
             return
+        aceitas = EXTENSOES_IPOD if modo == "ipod" else EXTENSOES
         if pasta:
             raiz = Path(escolhidos[0])
-            caminhos = sorted(p for p in raiz.rglob("*") if p.suffix.lower() in EXTENSOES and p.is_file()
+            caminhos = sorted(p for p in raiz.rglob("*") if p.suffix.lower() in aceitas and p.is_file()
                               and not any(x.startswith(".") for x in p.relative_to(raiz).parts))
         else:
-            caminhos = [Path(p) for p in escolhidos if Path(p).suffix.lower() in EXTENSOES]
-        self.abrir_arquivos([{"arquivo": p, "rel": None, "nome": p.name, "de": str(p.parent),
-                              "nome_grupo": p.parent.name} for p in caminhos])
+            caminhos = [Path(p) for p in escolhidos if Path(p).suffix.lower() in aceitas]
+        itens = [{"arquivo": p, "rel": None, "nome": p.name, "de": str(p.parent),
+                  "nome_grupo": p.parent.name if pasta else ""} for p in caminhos]
+        self.receber(itens, modo)
+
+    def receber(self, itens, modo):
+        if modo == "ipod":
+            self.converter(itens)
+        else:
+            self.abrir_arquivos(itens)
 
     def abrir_arquivos(self, itens):
         """Um grupo por pasta de origem, porque cada pasta costuma ser um disco."""
@@ -670,7 +735,7 @@ class App:
             self.comecar()
             grupos = {}
             for it in itens:
-                g = grupos.setdefault(it["de"], {"nome": it["nome_grupo"] or "Arquivos soltos", "itens": [],
+                g = grupos.setdefault(it["de"], {"nome": it["nome_grupo"] or (Path(it["de"]).name if not it["rel"] else "") or "Arquivos soltos", "itens": [],
                                                  "disco": None, "capa": None, "capas": {}, "feito": False})
                 g["itens"].append(it)
             self.grupos = list(grupos.values())
@@ -835,17 +900,117 @@ class App:
                              aviso="" if ok else "Não deu para regravar")
         self.fechar_correcao()
 
+    # ---- converter arquivos para iPod
+    def converter(self, itens=None):
+        """Comeca a converter na hora. Sem itens, refaz o que falta ou troca de modelo."""
+        if itens is not None and not itens:
+            raise ErroAmigavel("Não achei música nem vídeo aí.")
+        if itens and len(itens) > MAX_ARQUIVOS:
+            raise ErroAmigavel(f"São {len(itens)} arquivos. Mande até {MAX_ARQUIVOS} por vez.")
+        if not (shutil.which("ffmpeg") and shutil.which("ffprobe")):
+            raise ErroAmigavel("Falta o ffmpeg, que converte os arquivos. Instale e abra o Tocaí de novo.")
+        with self.trava:
+            self.ocupado()
+            if itens:
+                self.comecar()
+                self.itens_ipod = itens
+                self.versao += 1
+                self.disco = {"modo": "ipod", "avulsas": False, "album": "", "artista": "", "ano": "", "genero": "",
+                              "fonte": "", "total": 0, "faltam": [], "faixas": [
+                                  {"i": i, "num": i + 1, "titulo": Path(it["nome"]).stem, "arquivo": it["nome"],
+                                   "artista": "", "segundos": 0, "extra": False, "estado": "espera", "pct": 0,
+                                   "aviso": ""} for i, it in enumerate(itens)]}
+            elif not self.disco or self.disco["modo"] != "ipod":
+                raise ErroAmigavel("Escolha os arquivos primeiro.")
+            trocou = self.disco.get("tipo") != "ipod-" + self.ipod
+            self.disco["tipo"] = "ipod-" + self.ipod
+            fila = [f for f in self.disco["faixas"] if trocou or f["estado"] != "pronto"]
+            for f in fila:
+                f.update(estado="espera", pct=0, aviso="")
+            self.pasta_final = Path(self.pasta) / IPODS[self.ipod]["nome"]
+            try:
+                self.pasta_final.mkdir(parents=True, exist_ok=True)
+            except OSError:
+                self.fase = "fim"
+                raise ErroAmigavel("Não consegui gravar nessa pasta. Escolha outra.")
+            self.cancelar.clear()
+            self.fase, self.erro = "baixando", ""
+        threading.Thread(target=self._converter, args=(fila, self.ipod, self.pasta_final), daemon=True).start()
+
+    def _converter(self, fila, modelo, destino):
+        temp = Path(tempfile.mkdtemp(prefix="tocai-"))
+        try:
+            with ThreadPoolExecutor(2) as ex:
+                list(ex.map(lambda f: self._converter_um(f, self.itens_ipod[f["i"]], modelo, destino, temp), fila))
+        except Exception:
+            log.exception("converter")
+        finally:
+            shutil.rmtree(temp, ignore_errors=True)
+            with self.trava:
+                self.fase = "fim"
+
+    def _converter_um(self, f, it, modelo, destino, temp):
+        def muda(**k):
+            with self.trava:
+                f.update(k)
+        if self.cancelar.is_set():
+            return muda(estado="cancelada")
+        try:
+            muda(estado="ipod", pct=0)
+            origem = Path(it["arquivo"])
+            video, segundos = sondar(origem)
+            muda(segundos=int(segundos))
+            avancar = lambda n: muda(pct=n)
+            aviso = ""
+            if video:
+                saida = temp / f"{f['i']}.m4v"
+                converter_para_ipod(origem, saida, segundos, avancar, self.cancelar, modelo)
+            elif origem.suffix.lower() in (".mp3", ".m4a"):
+                saida = temp / f"{f['i']}{origem.suffix.lower()}"
+                shutil.copy2(origem, saida)
+                aviso = "Já servia, só copiei"
+            else:
+                saida = temp / f"{f['i']}.m4a"
+                rodar_ffmpeg(["-i", str(origem), "-map", "0:a:0", "-c:a", "aac", "-b:a", "256k", "-ac", "2",
+                              "-ar", "44100", "-movflags", "+faststart", "-f", "ipod", str(saida)],
+                             segundos, avancar, self.cancelar)
+            if not aviso:
+                try:
+                    t = ler_tags(origem)
+                    t["titulo"] = t["titulo"] or f["titulo"]
+                    gravar_tags(saida, t, t["capa"])
+                except Exception:  # formatos sem tags conhecidas, como MKV
+                    gravar_tags(saida, {"titulo": f["titulo"]}, None)
+            pasta = destino / (sanitize_filename(it["nome_grupo"])[:120].strip(" .") if it["nome_grupo"] else "")
+            nome = sanitize_filename(Path(it["nome"]).stem)[:140].strip(" .") or "Arquivo"
+            pronta = levar(saida, pasta)
+            with self.trava:  # nunca passa por cima de um arquivo que ja existe
+                final, n = pasta / (nome + saida.suffix), 2
+                while final.exists():
+                    final, n = pasta / f"{nome} ({n}){saida.suffix}", n + 1
+                os.replace(pronta, final)
+                f.update(estado="pronto", pct=100, aviso=aviso)
+        except DownloadCancelled:
+            muda(estado="cancelada", pct=0)
+        except ErroAmigavel as e:
+            muda(estado="erro", pct=0, aviso=str(e))
+        except Exception:
+            log.exception("converter %s", it["nome"])
+            muda(estado="erro", pct=0, aviso="Não deu para converter")
+
     # ---- arquivos arrastados
-    def soltar_inicio(self):
+    def soltar_inicio(self, modo):
         with self.trava:
             self.ocupado()
             if self.solta:
                 shutil.rmtree(self.solta["pasta"], ignore_errors=True)
-            self.solta = {"pasta": Path(tempfile.mkdtemp(prefix="tocai-")), "itens": []}
+            self.solta = {"pasta": Path(tempfile.mkdtemp(prefix="tocai-")), "itens": [],
+                          "modo": "ipod" if modo == "ipod" else "corrigir"}
 
     def soltar_arquivo(self, rel, leitor, tamanho):
         caminho = [p for p in rel.replace("\\", "/").split("/") if p not in ("", ".", "..")]
-        if not self.solta or not caminho or Path(caminho[-1]).suffix.lower() not in EXTENSOES:
+        if not self.solta or not caminho or Path(caminho[-1]).suffix.lower() not in (
+                EXTENSOES_IPOD if self.solta["modo"] == "ipod" else EXTENSOES):
             raise ErroAmigavel("Não reconheci esse arquivo.")
         if tamanho > MAX_ARQUIVO or len(self.solta["itens"]) >= MAX_ARQUIVOS:
             raise ErroAmigavel("É arquivo demais de uma vez. Mande em partes.")
@@ -862,7 +1027,8 @@ class App:
                                     "nome_grupo": caminho[-2] if len(caminho) > 1 else ""})
 
     def soltar_fim(self):
-        self.abrir_arquivos(self.solta["itens"] if self.solta else [])
+        if self.solta:
+            self.receber(self.solta["itens"], self.solta["modo"])
 
     def arquivo_corrigido(self, i):
         with self.trava:
@@ -907,11 +1073,13 @@ class App:
                 raise ErroAmigavel("Cole um link primeiro.")
             if not shutil.which("ffmpeg"):
                 raise ErroAmigavel("Falta o ffmpeg, que converte o áudio. Instale e abra o Tocaí de novo.")
-            fila = self.aplicar_pedido(pedido)
             tipo = pedido.get("tipo") if pedido.get("tipo") in ("musica", "video", "ipod") else "musica"
+            tipo = "ipod-" + self.ipod if tipo == "ipod" else tipo
+            fila = self.aplicar_pedido({**pedido, "tipo": tipo})
             self.disco["tipo"] = tipo
             nome = " - ".join(x for x in (self.disco["artista"], self.disco["album"]) if x)
-            destino = Path(self.pasta) / (sanitize_filename(nome)[:120].strip(" .") or "Musicas")
+            base = Path(self.pasta) / IPODS[self.ipod]["nome"] if tipo.startswith("ipod") else Path(self.pasta)
+            destino = base / (sanitize_filename(nome)[:120].strip(" .") or "Musicas")
             try:
                 destino.mkdir(parents=True, exist_ok=True)
             except OSError:
@@ -922,9 +1090,8 @@ class App:
         threading.Thread(target=self._baixar, args=(fila, tipo, destino), daemon=True).start()
 
     def _baixar(self, fila, tipo, destino):
-        temp = destino / ".tocai-temp"
+        temp = Path(tempfile.mkdtemp(prefix="tocai-"))
         try:
-            temp.mkdir(exist_ok=True)
             with ThreadPoolExecutor(SIMULTANEAS) as ex:
                 list(ex.map(lambda f: self._faixa(f, tipo, destino, temp), fila))
         except Exception:
@@ -949,7 +1116,7 @@ class App:
             elif d["status"] == "finished":
                 muda(estado="convertendo", pct=50 if ipod else 99)
 
-        video, ipod = tipo != "musica", tipo == "ipod"
+        video, ipod = tipo != "musica", tipo[5:] if tipo.startswith("ipod-") else ""
         if self.cancelar.is_set():
             return muda(estado="cancelada")
         ext = "m4v" if ipod else "mp4" if video else "mp3"
@@ -963,7 +1130,7 @@ class App:
             return muda(estado="pronto", pct=100, aviso="Já estava na pasta")
         muda(estado="baixando", pct=0)
         opcoes = {
-            "format": "bestvideo[height<=480]+bestaudio/best[height<=480]/best" if ipod
+            "format": f"bestvideo[height<={(a := max(480, IPODS[ipod]['alt']))}]+bestaudio/best[height<={a}]/best" if ipod
             else "bestvideo+bestaudio/best" if video else "bestaudio/best",
             "outtmpl": str(temp).replace("%", "%%") + os.sep + f"{f['i']}.%(ext)s",
             "retries": MAX_RETRIES, "fragment_retries": MAX_RETRIES, "noplaylist": True,
@@ -988,7 +1155,7 @@ class App:
                 saida = temp / f"{f['i']}-ipod.m4v"
                 muda(estado="convertendo", pct=50)
                 converter_para_ipod(bruto, saida, info.get("duration") or f["segundos"],
-                                    lambda n: muda(estado="ipod", pct=50 + n // 2), self.cancelar)
+                                    lambda n: muda(estado="ipod", pct=50 + n // 2), self.cancelar, ipod)
                 arquivo = saida
             aviso = ""
             try:
@@ -996,7 +1163,7 @@ class App:
             except Exception:
                 log.exception("tags")
                 aviso = "Baixou, mas sem as informações"
-            os.replace(arquivo, final)
+            os.replace(levar(arquivo, destino), final)
             muda(estado="pronto", pct=100, aviso=aviso)
         except DownloadCancelled:
             muda(estado="cancelada", pct=0)
@@ -1031,7 +1198,15 @@ class App:
             self.salvar_config()
 
     def salvar_config(self):
-        CONFIG.write_text(json.dumps({"pasta": self.pasta, "cor": self.cor}, ensure_ascii=False), "utf-8")
+        CONFIG.write_text(json.dumps({"pasta": self.pasta, "cor": self.cor, "ipod": self.ipod}, ensure_ascii=False), "utf-8")
+
+    def escolher_ipod(self, modelo):
+        if modelo not in IPODS:
+            raise ErroAmigavel("Não conheço esse iPod.")
+        with self.trava:
+            self.ocupado()
+            self.ipod = modelo
+        self.salvar_config()
 
     def pintar(self, cor):
         if cor not in CORES:
@@ -1122,15 +1297,19 @@ class Rotas(BaseHTTPRequestHandler):
             elif rota == "/baixar":
                 app.baixar(dados)
             elif rota == "/escolher":
-                app.escolher(dados.get("oque") == "pasta")
+                app.escolher(dados.get("oque") == "pasta", dados.get("modo"))
             elif rota == "/solta-inicio":
-                app.soltar_inicio()
+                app.soltar_inicio(dados.get("modo"))
             elif rota == "/solta-fim":
                 app.soltar_fim()
             elif rota == "/grupo":
                 app.trocar_grupo(dados.get("n"))
             elif rota == "/corrigir":
                 app.corrigir(dados)
+            elif rota == "/converter":
+                app.converter()
+            elif rota == "/ipod":
+                app.escolher_ipod(dados.get("modelo"))
             elif rota == "/gravada":
                 app.gravada(dados.get("i"), bool(dados.get("ok")))
             elif rota == "/cancelar":
@@ -1180,8 +1359,8 @@ def janela_de_escolha(oque, inicial, saida):
     if oque == "pasta":
         r = [filedialog.askdirectory(initialdir=inicial, title="Escolha a pasta")]
     else:
-        r = filedialog.askopenfilenames(initialdir=inicial, title="Escolha as músicas", filetypes=[
-            ("Músicas e vídeos", " ".join("*" + e for e in sorted(EXTENSOES))), ("Todos os arquivos", "*.*")])
+        r = filedialog.askopenfilenames(initialdir=inicial, title="Escolha os arquivos", filetypes=[
+            ("Músicas e vídeos", " ".join("*" + e for e in sorted(EXTENSOES_IPOD if oque == "ipod" else EXTENSOES))), ("Todos os arquivos", "*.*")])
     Path(saida).write_text(json.dumps([x for x in r if x], ensure_ascii=False), "utf-8")
 
 
@@ -1206,6 +1385,7 @@ def autoteste(saida):
         gravar_tags(ipod, {"titulo": "Vídeo"}, None)
         r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "stream=codec_name,profile,width,height,level",
                             "-of", "csv=p=0", str(ipod)], capture_output=True, text=True, creationflags=SEM_JANELA)
+        assert sondar(ipod)[0]
         assert "h264" in r.stdout and "Baseline" in r.stdout and "640,360" in r.stdout, r.stdout
         linhas.append("video de ipod ok: " + r.stdout.strip().replace("\n", " / "))
     with YoutubeDL({"quiet": True, "js_runtimes": {"deno": {}, "quickjs": {}}}) as y:

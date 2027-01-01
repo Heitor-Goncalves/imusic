@@ -29,8 +29,8 @@ h1{font-size:32px;line-height:1.2;font-weight:750;letter-spacing:-.02em}
 .cores button{width:32px;height:44px;display:grid;place-items:center;border-radius:8px}
 .cores button::before{content:"";width:16px;height:16px;border-radius:50%;background:var(--p);border:2px solid rgba(255,255,255,.65)}
 .cores button[aria-pressed=true]::before{width:22px;height:22px;border:3px solid #fff}
-.abas label{height:40px;font-size:16px;font-weight:600}
-.tela{background:var(--claro);color:var(--tinta);border-radius:16px;padding:16px;display:grid;gap:16px;box-shadow:inset 0 2px 6px rgba(29,33,64,.28),0 1px 0 rgba(255,255,255,.3)}
+.abas label{height:40px;font-weight:600}
+.tela{background:var(--claro);color:var(--tinta);border-radius:16px;padding:16px;display:grid;grid-template-columns:minmax(0,1fr);gap:16px;box-shadow:inset 0 2px 6px rgba(29,33,64,.28),0 1px 0 rgba(255,255,255,.3)}
 .campo{display:grid;gap:4px;min-width:0}
 .rotulo{font-weight:600;font-size:14px}
 input[type=url],.dados input{width:100%;height:44px;border:1px solid var(--borda);border-radius:8px;background:var(--papel);padding:0 12px}
@@ -43,7 +43,7 @@ input::placeholder{color:#666C88}
 .seg input{position:absolute;opacity:0;inset:0;cursor:pointer}
 .seg label:has(:checked){background:var(--c2);color:#fff;font-weight:600}
 .seg label:has(:focus-visible){outline:3px solid var(--c1);outline-offset:2px}
-.pasta{display:flex;align-items:center;gap:12px;margin:-8px 0}
+.pasta{min-width:0;display:flex;align-items:center;gap:12px;margin:-8px 0}
 #pasta{flex:1}
 #pasta{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left;color:var(--apoio);font-size:14px;min-width:0}
 .texto{min-height:44px;padding:0 4px;font-weight:600;font-size:14px;text-decoration:underline;text-underline-offset:4px;white-space:nowrap}
@@ -55,7 +55,7 @@ input::placeholder{color:#666C88}
 .dial line{stroke:#fff;stroke-opacity:.34;stroke-width:3;stroke-linecap:round;transition:stroke .2s,stroke-opacity .2s}
 .dial line.aceso{stroke:var(--sol);stroke-opacity:1}
 .cta{position:absolute;inset:32px;border-radius:50%;background:var(--sol);color:var(--tinta);display:grid;align-content:center;line-height:1.2;box-shadow:0 6px 16px rgba(0,0,0,.22);transition:background .15s,transform .1s}
-.cta b{font-size:24px;font-weight:750;letter-spacing:-.01em}
+.cta b{font-size:22px;font-weight:750;letter-spacing:-.01em}
 .cta small{font-size:14px;margin-top:4px}
 .cta:hover:not(:disabled){background:var(--sol-2)}
 .cta:active:not(:disabled){transform:scale(.97)}
@@ -111,8 +111,8 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
 #cortina{position:fixed;inset:0;z-index:9;background:color-mix(in srgb,var(--c2) 92%,transparent);color:#fff;display:grid;place-content:center;text-align:center;gap:8px;pointer-events:none}
 #cortina::before{content:"";position:absolute;inset:24px;border:3px dashed var(--sol);border-radius:24px}
 .qual{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:center;margin-bottom:24px}
-.qual select{font:inherit;color:inherit;height:44px;border:1px solid var(--borda);border-radius:8px;background:var(--papel);padding:0 12px;min-width:0}
-.avulsas .topo{display:none}
+.campo select,.qual select{width:100%;font:inherit;color:inherit;height:44px;border:1px solid var(--borda);border-radius:8px;background:var(--papel);padding:0 12px;min-width:0}
+.avulsas .topo,.simples .topo{display:none}
 .avulsas li{grid-template-columns:24px 48px minmax(0,1fr) 112px;padding:8px 0}
 #onde{font-size:14px;color:var(--apoio);max-width:68ch;margin:-4px 0 12px}
 .mini{width:48px;height:48px;border-radius:6px;background:var(--linha);object-fit:cover;display:block}
@@ -140,7 +140,8 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
   <div class="tela">
     <div class="seg abas" role="radiogroup" aria-label="O que fazer">
       <label><input type="radio" name="aba" value="baixar" checked>Baixar</label>
-      <label><input type="radio" name="aba" value="corrigir">Corrigir tags</label>
+      <label><input type="radio" name="aba" value="corrigir">Corrigir</label>
+      <label><input type="radio" name="aba" value="ipod">Para iPod</label>
     </div>
     <div class="campo" data-aba="baixar">
       <label class="rotulo" for="link">Link do YouTube</label>
@@ -154,8 +155,20 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
         <label><input type="radio" name="tipo" value="ipod"><span>MP4<small>para iPod</small></span></label>
       </div>
     </div>
-    <div class="solta" data-aba="corrigir" hidden>
-      <span><b>Arraste músicas ou uma pasta</b><br>para qualquer lugar da janela</span>
+    <div class="campo" id="cmodelo" hidden>
+      <label class="rotulo" for="modelo">Qual iPod?</label>
+      <select id="modelo">
+        <option value="classic">Classic (todos)</option>
+        <option value="nano3">Nano 3ª, 4ª e 5ª geração</option>
+        <option value="nano7">Nano 7ª geração</option>
+        <option value="touch1">Touch 1ª, 2ª e 3ª geração</option>
+        <option value="touch4">Touch 4ª geração</option>
+        <option value="touch5">Touch 5ª, 6ª e 7ª geração</option>
+        <option value="video">iPod Video, 5ª geração</option>
+      </select>
+    </div>
+    <div class="solta" data-aba="corrigir ipod" hidden>
+      <span><b id="stit">Arraste músicas ou uma pasta</b><br>para qualquer lugar da janela</span>
       <div class="dois"><button class="sec" id="arqs" type="button">Arquivos</button><button class="sec" id="pst" type="button">Pasta</button></div>
     </div>
     <div class="pasta"><span class="rotulo" id="rp">Pasta</span><span id="pasta"></span><button class="texto" id="trocar" type="button">Trocar</button></div>
@@ -196,7 +209,7 @@ li input[type=checkbox]{width:20px;height:20px;accent-color:var(--c2);cursor:poi
     <p class="faltam" id="faltam" hidden></p>
   </section>
 </main>
-<div id="cortina" hidden><h2>Pode soltar!</h2><p>Músicas soltas ou uma pasta inteira</p></div>
+<div id="cortina" hidden><h2>Pode soltar!</h2><p>Arquivos ou uma pasta inteira</p></div>
 <datalist id="generos"><option>Rock<option>MPB<option>Forró<option>Samba<option>Pagode<option>Sertanejo<option>Pop<option>Rap/Hip Hop<option>Eletrônica<option>Reggae<option>Funk<option>Jazz<option>Blues<option>Metal<option>Clássica<option>Trilha sonora<option>Gospel<option>Infantil</datalist>
 
 <script>
@@ -226,11 +239,11 @@ async function ler(){
 }
 function campo(classe,valor,rotulo,dica){const e=document.createElement('input');e.className=classe;e.value=valor||'';e.title=valor||'';e.setAttribute('aria-label',rotulo);if(dica)e.placeholder=dica;return e}
 function montarLista(d){
-  const corr=d.modo==='corrigir';
+  const corr=d.modo==='corrigir',conv=d.modo==='ipod';
   document.querySelector(`[name=aba][value=${d.modo}]`).checked=true;
   $('album').value=d.album;$('artista').value=d.artista;$('ano').value=d.ano;$('genero').value=d.genero;
   $('nota').textContent=d.fonte?`Conferido no ${d.fonte}. Dá para corrigir qualquer campo.`:corr?'Não achei esse disco no catálogo. O que ficar vazio não muda no arquivo.':'Não achei esse disco no catálogo. Confira os campos antes de baixar.';
-  $('disco').classList.toggle('avulsas',d.avulsas);
+  $('disco').classList.toggle('avulsas',d.avulsas);$('disco').classList.toggle('simples',conv);
   linhas.clear();$('lista').replaceChildren(...d.faixas.map(f=>{
     const li=document.createElement('li'),c=document.createElement('input'),n=document.createElement(d.avulsas?'img':'span'),s=document.createElement('span'),b=document.createElement('i');
     c.type='checkbox';c.checked=f.legivel!==false;c.setAttribute('aria-label','Incluir '+f.titulo);c.onchange=pintar;
@@ -246,8 +259,8 @@ function montarLista(d){
     s.className='situ';b.className='barra';
     li.append(c,n,meio,s,b);linhas.set(f.i,l);return li;
   }));
-  $('onde').hidden=!corr;
-  $('onde').textContent=!corr?'':!d.faixas[0].rel?'Grava nos próprios arquivos, sem mudar o nome deles.':raizes&&raizes.soPastas?'Ao corrigir, permita a edição da pasta para gravar nos próprios arquivos. Sem permissão, salvo cópias corrigidas.':'Arquivos soltos viram cópias corrigidas, e os originais ficam como estão. Para gravar neles, use o botão Arquivos.';
+  $('onde').hidden=!corr&&!conv;
+  $('onde').textContent=conv?'Vídeos viram MP4 no tamanho que o aparelho aceita. MP3 e M4A são só copiados, e outros áudios viram M4A. Os originais não mudam.':!corr?'':!d.faixas[0].rel?'Grava nos próprios arquivos, sem mudar o nome deles.':raizes&&raizes.soPastas?'Ao corrigir, permita a edição da pasta para gravar nos próprios arquivos. Sem permissão, salvo cópias corrigidas.':'Arquivos soltos viram cópias corrigidas, e os originais ficam como estão. Para gravar neles, use o botão Arquivos.';
   $('faltam').hidden=!d.faltam.length;
   $('faltam').textContent=d.faltam.length?(corr?'Faltam deste disco: ':'Fora desta playlist: ')+d.faltam.map(x=>`${x.titulo} (${x.num})`).join(', ')+'.':'';
 }
@@ -271,61 +284,64 @@ function pintar(){
   if(!S)return;
   const baixando=S.fase==='baixando',lendo=S.fase==='lendo'||!!enviando;
   $('pasta').textContent='\u200e'+S.pasta;$('pasta').title=S.pasta;
-  const corr=aba()==='corrigir';
-  document.querySelectorAll('[data-aba]').forEach(e=>e.hidden=e.dataset.aba!==aba());
+  const corr=aba()==='corrigir',conv=aba()==='ipod';
+  $('cmodelo').hidden=!(conv||aba()==='baixar'&&tipo()==='ipod');if(document.activeElement!==$('modelo'))$('modelo').value=S.ipod;
+  $('stit').textContent=conv?'Arraste vídeos ou músicas':'Arraste músicas ou uma pasta';
+  document.querySelectorAll('[data-aba]').forEach(e=>e.hidden=!e.dataset.aba.split(' ').includes(aba()));
   const d=S.disco&&S.disco.modo===aba()?S.disco:null;
   $('rp').textContent=corr?'Cópias':'Pasta';
   $('vazio').hidden=!!d;$('disco').hidden=!d;
   $('vazio').classList.toggle('lendo',lendo);
-  $('vt').textContent=enviando?'Recebendo os arquivos':lendo?(corr?'Lendo as músicas':'Procurando o disco'):corr?'Tem música bagunçada?':'O que vamos ouvir?';
-  $('vp').textContent=enviando||(lendo?(corr?'Conferindo nome, álbum, gênero e capa. Com muitas músicas, leva um pouco mais.':'Lendo a lista e buscando álbum, ano, gênero e capa. Leva alguns segundos.'):corr?'Arraste arquivos ou uma pasta para cá. Eu procuro nome, artista, álbum, ano, gênero e capa, e você confere antes de gravar.':'Cole o link de uma música ou playlist. A lista aparece aqui para você conferir antes de baixar.');
-  for(const e of document.querySelectorAll('#link,[name=tipo],[name=aba],#trocar,.dados input,#capa,#arqs,#pst,#grupo'))e.disabled=baixando||lendo;
+  $('vt').textContent=enviando?'Recebendo os arquivos':lendo?(corr?'Lendo as músicas':'Procurando o disco'):conv?'Bora encher o iPod?':corr?'Tem música bagunçada?':'O que vamos ouvir?';
+  $('vp').textContent=enviando||(lendo?(corr?'Conferindo nome, álbum, gênero e capa. Com muitas músicas, leva um pouco mais.':'Lendo a lista e buscando álbum, ano, gênero e capa. Leva alguns segundos.'):conv?'Escolha o modelo e arraste vídeos, músicas ou uma pasta. A conversão começa na hora.':corr?'Arraste arquivos ou uma pasta para cá. Eu procuro nome, artista, álbum, ano, gênero e capa, e você confere antes de gravar.':'Cole o link de uma música ou playlist. A lista aparece aqui para você conferir antes de baixar.');
+  for(const e of document.querySelectorAll('#link,#modelo,[name=tipo],[name=aba],#trocar,.dados input,#capa,#arqs,#pst,#grupo'))e.disabled=baixando||lendo;
   $('cancelar').hidden=!baixando;
   document.body.dataset.cor=S.cor;document.querySelectorAll('.cores button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.c===S.cor));
-  if(!d){botao(corr?'Corrigir':'Baixar',lendo?'Lendo':'',true);girar(0);return}
-  const mesmo=corr||!d.tipo||d.tipo===tipo();
+  if(!d){botao(conv?'Converter':corr?'Corrigir':'Baixar',lendo?'Lendo':'',true);girar(0);return}
+  const alvo=conv||tipo()==='ipod'?'ipod-'+S.ipod:tipo(),mesmo=corr||!d.tipo||d.tipo===alvo;
   let soma=0,ativas=0,feitas=0,erros=0,faltando=0,marcadas=0;
   for(const f of d.faixas){
     const l=linhas.get(f.i);if(!l)continue;
     const feito=f.estado==='pronto'&&mesmo;
-    l.c.disabled=baixando||feito||f.legivel===false;l.campos.forEach(e=>e.disabled=l.c.disabled);
+    l.c.disabled=baixando||feito||f.legivel===false;l.campos.forEach(e=>e.disabled=l.c.disabled||conv);if(conv)l.c.disabled=true;
     if(l.c.checked){marcadas++;ativas++;soma+=feito?100:f.pct;if(feito)feitas++;else if(f.estado==='erro')erros++;if(!feito)faltando++}
     l.li.className=!l.c.checked?'fora':feito?'pronto':f.estado==='erro'?'erro':'';
-    l.s.textContent=feito?(f.aviso||'Pronta'):f.estado==='erro'?f.aviso:f.estado==='baixando'?f.pct+'%':f.estado==='convertendo'?'Finalizando':f.estado==='gravar'?'Gravando':f.estado==='ipod'?`Convertendo ${f.pct}%`:f.estado==='cancelada'?'Cancelada':f.extra?'Fora do disco oficial':d.avulsas&&f.achou===false?'Não achei':tempo(f.segundos);
+    l.s.textContent=feito?(f.aviso||(conv?'Pronto':'Pronta')):f.estado==='erro'?f.aviso:f.estado==='baixando'?f.pct+'%':f.estado==='convertendo'?'Finalizando':f.estado==='gravar'?'Gravando':f.estado==='ipod'?`Convertendo ${f.pct}%`:f.estado==='cancelada'?'Cancelada':f.extra?'Fora do disco oficial':d.avulsas&&f.achou===false?'Não achei':tempo(f.segundos);
     l.b.style.width=['baixando','convertendo','ipod'].includes(f.estado)?f.pct+'%':'0';
   }
   const p=ativas?soma/ativas/100:0;girar(baixando||S.fase==='fim'?p:0);
-  const coisa=n=>tipo()!=='musica'&&!corr?(n===1?'vídeo':'vídeos'):(n===1?'música':'músicas');
-  $('resumo').textContent=baixando?`${feitas} de ${ativas} prontas`:S.fase==='fim'&&feitas&&!faltando?'Tudo pronto':S.fase==='fim'&&feitas?(erros?`${feitas} de ${ativas} prontas, ${erros} com erro`:`${feitas} de ${ativas} prontas`):`${d.faixas.length} ${coisa(d.faixas.length)}`;
-  $('todas').textContent=marcadas?'Desmarcar todas':'Marcar todas';$('todas').hidden=baixando||S.fase==='fim';
-  if(baixando)botao(Math.round(p*100)+'%',corr?'Corrigindo':'Baixando',true);
+  const coisa=n=>conv?(n===1?'arquivo':'arquivos'):tipo()!=='musica'&&!corr?(n===1?'vídeo':'vídeos'):(n===1?'música':'músicas');
+  $('resumo').textContent=baixando?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`:S.fase==='fim'&&feitas&&!faltando?'Tudo pronto':S.fase==='fim'&&feitas?(erros?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}, ${erros} com erro`:`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`):`${d.faixas.length} ${coisa(d.faixas.length)}`;
+  $('todas').textContent=marcadas?'Desmarcar todas':'Marcar todas';$('todas').hidden=conv||baixando||S.fase==='fim';
+  if(baixando)botao(Math.round(p*100)+'%',conv?'Convertendo':corr?'Corrigindo':'Baixando',true);
   else if(S.fase==='fim'&&!faltando&&feitas)d.destino==='navegador'?botao('Pronto','originais corrigidos',true):botao('Abrir','pasta',false,true);
-  else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':corr?'Corrigir':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
+  else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':conv?'Converter':corr?'Corrigir':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
 }
 $('link').addEventListener('paste',()=>setTimeout(ler));
 $('link').addEventListener('change',ler);
 $('link').addEventListener('keydown',e=>{if(e.key==='Enter')ler()});
 document.querySelectorAll('[name=tipo]').forEach(r=>r.onchange=pintar);
 document.querySelectorAll('[name=aba]').forEach(r=>r.onchange=()=>{aviso('');pintar()});
-$('arqs').onclick=()=>{raizes=null;api('/escolher',{oque:'arquivos'})};
-$('pst').onclick=()=>{raizes=null;api('/escolher',{oque:'pasta'})};
+$('arqs').onclick=()=>{raizes=null;api('/escolher',{oque:'arquivos',modo:aba()})};
+$('pst').onclick=()=>{raizes=null;api('/escolher',{oque:'pasta',modo:aba()})};
+$('modelo').onchange=e=>{e.target.blur();api('/ipod',{modelo:e.target.value})};
 $('grupo').onchange=e=>api('/grupo',{n:+e.target.value});
 
 /* arrastar e soltar */
-const EXT=/\.(mp3|m4a|mp4|m4v|flac|ogg|opus)$/i;
-async function listar(h,rel,lista){
-  if(h.kind==='file'){if(EXT.test(h.name)&&!h.name.startsWith('.'))lista.push([rel+h.name,h])}
-  else for await(const f of h.values())await listar(f,rel+h.name+'/',lista);
+const EXT={corrigir:/\.(mp3|m4a|mp4|m4v|flac|ogg|opus)$/i,ipod:/\.(mp3|m4a|mp4|m4v|flac|ogg|opus|mkv|webm|avi|mov|wmv|flv|mpe?g|ts|3gp|wav|aiff?|wma|aac)$/i};
+async function listar(h,rel,lista,ext){
+  if(h.kind==='file'){if(ext.test(h.name)&&!h.name.startsWith('.'))lista.push([rel+h.name,h])}
+  else for await(const f of h.values())await listar(f,rel+h.name+'/',lista,ext);
 }
 async function soltar(alcas){
   if(S&&(S.fase==='lendo'||S.fase==='baixando')||enviando)return aviso('Espere terminar o que já está em andamento.');
-  aviso('');document.querySelector('[name=aba][value=corrigir]').checked=true;
+  aviso('');const modo=aba()==='ipod'?'ipod':'corrigir';document.querySelector(`[name=aba][value=${modo}]`).checked=true;
   enviando='Procurando músicas';S.disco=null;pintar();
   try{
-    const lista=[];for(const h of alcas)await listar(h,'',lista);
+    const lista=[];for(const h of alcas)await listar(h,'',lista,EXT[modo]);
     lista.sort((a,b)=>a[0].localeCompare(b[0],'pt',{numeric:true}));
-    if(!lista.length)throw Error('Não achei músicas aí. Aceito MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.');
-    if(!await api('/solta-inicio',{}))return;
+    if(!lista.length)throw Error(modo==='ipod'?'Não achei música nem vídeo aí.':'Não achei músicas aí. Aceito MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.');
+    if(!await api('/solta-inicio',{modo}))return;
     for(const [i,[nome,h]] of lista.entries()){
       enviando=`${i+1} de ${lista.length}`;pintar();
       const r=await fetch(`/solta?t=${encodeURIComponent(T)}&nome=${encodeURIComponent(nome)}`,{method:'POST',body:await h.getFile()});
@@ -370,6 +386,7 @@ async function regravar(){
 $('cta').onclick=async()=>{
   if(abrir)return api('/abrir',{});
   document.querySelector('main').scrollTo({top:0});
+  if(aba()==='ipod')return api('/converter',{});
   const corpo={album:$('album').value,artista:$('artista').value,ano:$('ano').value,genero:$('genero').value,
     faixas:[...linhas].map(([i,l])=>({i,titulo:l.t.value,marcada:l.c.checked,...(l.a?{artista:l.a.value,album:l.d.value,genero:l.g.value}:{})}))};
   if(aba()==='corrigir')api('/corrigir',{...corpo,regravar:await podeRegravar()});

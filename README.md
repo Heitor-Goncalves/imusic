@@ -15,13 +15,28 @@ O visual é uma homenagem aos tocadores de música de bolso dos anos 2000.
 - **Reconhece o disco.** Procura álbum, ano, gênero, ordem das faixas e capa no iTunes e no Deezer. Se não achar, usa os dados e a miniatura do YouTube.
 - **Mostra antes de baixar.** Você corrige nomes, troca a capa e desmarca o que não quer.
 - **Avisa o que falta.** Mostra quais faixas do disco não estão na playlist e quais não são do disco.
-- **Salva em três formatos.** MP3 em 192 kbps, MP4 na melhor qualidade disponível ou MP4 convertido para iPod com vídeo (H.264 até 640x480, áudio AAC).
+- **Salva em três formatos.** MP3 em 192 kbps, MP4 na melhor qualidade disponível ou MP4 convertido para o seu iPod.
 
-**Corrigir tags**
+**Corrigir**
 
 - **Arrume a música que você já tem.** Arraste arquivos ou uma pasta, ou escolha pelos botões. Aceita MP3, M4A, MP4, M4V, FLAC, OGG e OPUS.
 - **Cada pasta vira um disco.** Músicas de discos diferentes são procuradas uma a uma.
 - **Nada some.** Campo vazio não apaga o que já estava no arquivo, e o nome do arquivo não muda.
+
+**Para iPod**
+
+- **Arraste e pronto.** Vídeos e músicas são convertidos na hora, e os originais não mudam.
+- **Escolha o aparelho.** O vídeo sai no limite de cada um:
+
+| iPod | Vídeo até |
+|---|---|
+| Classic, Nano 3ª a 5ª, Touch 1ª a 3ª | 640x480 |
+| Nano 7ª | 720x576 |
+| Touch 4ª | 1280x720 |
+| Touch 5ª a 7ª | 1920x1080 |
+| iPod Video 5ª | 320x240 |
+
+Os outros modelos (Shuffle, Mini e Nano 1ª, 2ª e 6ª) não tocam vídeo.
 
 **E tem a sua cor.** Azul, rosa, roxo ou grafite.
 
@@ -30,6 +45,8 @@ O visual é uma homenagem aos tocadores de música de bolso dos anos 2000.
 1. Baixe o `Tocai.exe` em [Releases](../../releases) e abra com dois cliques. Não precisa instalar nada.
 2. Cole o link de uma música ou playlist.
 3. Confira a lista e aperte **Baixar**.
+
+Usa iTunes? Escolha a pasta `Adicionar Automaticamente ao iTunes` e tudo já entra na biblioteca.
 
 O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital.
 
