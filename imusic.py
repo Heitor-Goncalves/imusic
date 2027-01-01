@@ -4,7 +4,9 @@ Usa o yt-dlp. As opcoes de download seguem o projeto
 Download-Simply-Videos-From-YouTube, de Pierre-Henry Soria (licenca MIT).
 """
 import base64
+import ctypes
 import difflib
+import errno
 import json
 import logging
 import os
@@ -43,7 +45,8 @@ DADOS.mkdir(parents=True, exist_ok=True)
 os.environ["PATH"] = str(RECURSOS / "bin") + os.pathsep + os.environ.get("PATH", "")
 
 SIMULTANEAS, MAX_RETRIES = 3, 3
-CORES = ("azul", "rosa", "roxo", "grafite")
+CORES = ("prata", "preto")  # do aparelho
+TEMAS = ("claro", "escuro", "midnight")
 CONFIG = DADOS / "config.json"
 TOKEN = secrets.token_urlsafe(24)
 SEM_JANELA = getattr(subprocess, "CREATE_NO_WINDOW", 0)
@@ -64,7 +67,7 @@ IPODS = {
     "touch5": {"nome": "iPod Touch 5ª a 7ª", "larg": 1920, "alt": 1080, "perfil": "main", "nivel": "4.0", "kbps": 8000},
     "video": {"nome": "iPod Video 5ª", "larg": 320, "alt": 240, "perfil": "baseline", "nivel": "1.3", "kbps": 700},
 }
-VERSAO = "2.0.0"
+VERSAO = "2.1.0"
 logging.basicConfig(
     filename=DADOS / "imusic.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
@@ -529,20 +532,54 @@ def url_do_video(video_id):
     return "https://www.youtube.com/watch?v=" + video_id
 
 
-def levar(arquivo, pasta):
-    """Leva o arquivo pronto para a pasta final com um nome provisorio; quem chama so renomeia.
+def pasta_de_espera(pasta):
+    """Cria uma pasta escondida no mesmo disco de `pasta`, o mais longe possivel dela (comeca pela raiz)."""
+    disco = os.stat(pasta).st_dev
+    for acima in reversed(pasta.resolve().parents):
+        try:
+            if os.stat(acima).st_dev != disco:
+                continue
+            espera = Path(tempfile.mkdtemp(prefix=".imusic-", dir=acima))
+        except OSError:
+            continue
+        if sys.platform == "win32":
+            ctypes.windll.kernel32.SetFileAttributesW(str(espera), 2)
+        return espera
+    raise ErroAmigavel("Não consegui gravar nessa pasta. Escolha outra.")
 
-    Todo o trabalho acontece fora da pasta escolhida porque o iTunes vigia a pasta
-    "Adicionar Automaticamente ao iTunes" e puxa qualquer musica que aparece nela, mesmo pela metade.
+
+def trocar_de_lugar(origem, final):
+    """Renomeia de uma vez so. Insiste um pouco se o antivirus ou o iTunes estiver mexendo ali."""
+    for tentativa in range(20):
+        try:
+            final.parent.mkdir(parents=True, exist_ok=True)
+            return os.replace(origem, final)
+        except (PermissionError, FileNotFoundError):
+            if tentativa == 19 or not origem.exists():
+                raise
+            time.sleep(0.25)
+
+
+def entregar(arquivo, final):
+    """Poe o arquivo pronto na pasta escolhida, ja inteiro e com o nome certo, e nao deixa sobras.
+
+    O iTunes vigia a pasta "Adicionar Automaticamente ao iTunes" e puxa qualquer arquivo que aparece nela,
+    de qualquer tipo. Por isso nada provisorio pode passar por la. Entre discos diferentes o Windows copia
+    aos poucos, entao a copia e feita antes, em uma pasta de espera no disco de destino.
     """
-    pasta.mkdir(parents=True, exist_ok=True)
-    provisorio = pasta / f"{secrets.token_hex(6)}.imusic"
     try:
-        shutil.move(arquivo, provisorio)
-    except BaseException:
-        provisorio.unlink(missing_ok=True)
-        raise
-    return provisorio
+        return trocar_de_lugar(arquivo, final)
+    except OSError as e:
+        if e.errno != errno.EXDEV and getattr(e, "winerror", 0) != 17:
+            raise
+    espera = pasta_de_espera(final.parent)
+    try:
+        copia = espera / final.name
+        shutil.copyfile(arquivo, copia)
+        trocar_de_lugar(copia, final)
+        arquivo.unlink(missing_ok=True)
+    finally:
+        shutil.rmtree(espera, ignore_errors=True)
 
 
 # ---------------------------------------------------------------- aplicativo
@@ -574,14 +611,17 @@ class App:
         self.grupos = []     # albuns encontrados na aba Corrigir tags
         self.grupo = 0
         self.itens_ipod = []  # arquivos da aba Para iPod
+        self.reservados = set()  # nomes ja prometidos nesta conversao
         self.solta = None    # pasta temporaria dos arquivos arrastados
         self.pasta = str(Path.home() / "Music" / "iMusic")
-        self.cor = "azul"
+        self.cor, self.tema = CORES[0], TEMAS[0]
         self.ipod = "classic"
         try:
             config = json.loads(CONFIG.read_text("utf-8"))
             if config.get("cor") in CORES:
                 self.cor = config["cor"]
+            if config.get("tema") in TEMAS:
+                self.tema = config["tema"]
             if config.get("ipod") in IPODS:
                 self.ipod = config["ipod"]
             salva = config.get("pasta", "")
@@ -595,7 +635,7 @@ class App:
             return {"fase": self.fase, "erro": self.erro, "versao": self.versao, "disco": self.disco,
                     "grupos": [{"nome": g["nome"], "qtd": len(g["itens"]), "feito": g["feito"]} for g in self.grupos],
                     "grupo": self.grupo, "ipod": self.ipod, "avulsas": sorted(self.capas),
-                    "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta, "cor": self.cor,
+                    "capa": self.capa_versao if self.capa else 0, "pasta": self.pasta, "cor": self.cor, "tema": self.tema,
                     "ffmpeg": bool(shutil.which("ffmpeg"))}
 
     def por_capa(self, dados):
@@ -876,7 +916,7 @@ class App:
                     self.etiquetar(copia, f)
                     if destino == "copias":
                         final = self.pasta_final / (sanitize_filename(it["nome"]) or copia.name)
-                        shutil.move(copia, final)
+                        entregar(copia, final)
                     else:
                         os.replace(copia, origem)
                 finally:
@@ -950,6 +990,7 @@ class App:
         finally:
             shutil.rmtree(temp, ignore_errors=True)
             with self.trava:
+                self.reservados.clear()
                 self.fase = "fim"
 
     def _converter_um(self, f, it, modelo, destino, temp):
@@ -986,13 +1027,13 @@ class App:
                     gravar_tags(saida, {"titulo": f["titulo"]}, None)
             pasta = destino / (sanitize_filename(it["nome_grupo"])[:120].strip(" .") if it["nome_grupo"] else "")
             nome = sanitize_filename(Path(it["nome"]).stem)[:140].strip(" .") or "Arquivo"
-            pronta = levar(saida, pasta)
-            with self.trava:  # nunca passa por cima de um arquivo que ja existe
+            with self.trava:  # nunca passa por cima de um arquivo que ja existe nem do vizinho de fila
                 final, n = pasta / (nome + saida.suffix), 2
-                while final.exists():
+                while final.exists() or final in self.reservados:
                     final, n = pasta / f"{nome} ({n}){saida.suffix}", n + 1
-                os.replace(pronta, final)
-                f.update(estado="pronto", pct=100, aviso=aviso)
+                self.reservados.add(final)
+            entregar(saida, final)
+            muda(estado="pronto", pct=100, aviso=aviso)
         except DownloadCancelled:
             muda(estado="cancelada", pct=0)
         except ErroAmigavel as e:
@@ -1166,7 +1207,7 @@ class App:
             except Exception:
                 log.exception("tags")
                 aviso = "Baixou, mas sem as informações"
-            os.replace(levar(arquivo, destino), final)
+            entregar(arquivo, final)
             muda(estado="pronto", pct=100, aviso=aviso)
         except DownloadCancelled:
             muda(estado="cancelada", pct=0)
@@ -1201,7 +1242,7 @@ class App:
             self.salvar_config()
 
     def salvar_config(self):
-        CONFIG.write_text(json.dumps({"pasta": self.pasta, "cor": self.cor, "ipod": self.ipod}, ensure_ascii=False), "utf-8")
+        CONFIG.write_text(json.dumps({"pasta": self.pasta, "cor": self.cor, "tema": self.tema, "ipod": self.ipod}, ensure_ascii=False), "utf-8")
 
     def escolher_ipod(self, modelo):
         if modelo not in IPODS:
@@ -1211,11 +1252,12 @@ class App:
             self.ipod = modelo
         self.salvar_config()
 
-    def pintar(self, cor):
-        if cor not in CORES:
+    def pintar(self, cor, tema):
+        """Muda so o que veio no pedido."""
+        if cor not in (None, *CORES) or tema not in (None, *TEMAS):
             raise ErroAmigavel("Essa cor não existe.")
         with self.trava:
-            self.cor = cor
+            self.cor, self.tema = cor or self.cor, tema or self.tema
         self.salvar_config()
 
     def abrir_pasta(self):
@@ -1262,7 +1304,9 @@ class Rotas(BaseHTTPRequestHandler):
     def do_GET(self):
         rota = self.liberado()
         if rota == "/":
-            self.responder(200, (RECURSOS / "imusic.html").read_bytes(), "text/html; charset=utf-8")
+            pagina = (RECURSOS / "imusic.html").read_text("utf-8")  # ja abre no tema certo, sem piscar
+            pagina = pagina.replace("<body>", f'<body data-cor="{app.cor}" data-tema="{app.tema}">', 1)
+            self.responder(200, pagina.encode(), "text/html; charset=utf-8")
         elif rota == "/estado":
             app.ultima_batida, app.fechar_em = time.time(), None
             self.responder(200, app.estado())
@@ -1323,7 +1367,7 @@ class Rotas(BaseHTTPRequestHandler):
                     raise ErroAmigavel("Use uma imagem JPG ou PNG.")
                 app.por_capa(imagem)
             elif rota == "/cor":
-                app.pintar(dados.get("cor"))
+                app.pintar(dados.get("cor"), dados.get("tema"))
             elif rota == "/pasta":
                 app.escolher_pasta()
             elif rota == "/abrir":

@@ -4,9 +4,11 @@
 
 **Cole o link, aperte o botão e a música chega pronta.** O iMusic baixa músicas e playlists do YouTube para o PC com nome, artista, álbum, gênero, número da faixa, ano e capa gravados em cada arquivo. Também arruma as músicas que você já tem e converte vídeos para o iPod.
 
-O visual é uma homenagem aos tocadores de música para computador de 2010. A janela se adapta a qualquer tamanho.
-
 ![Tela do iMusic baixando um álbum de exemplo](tela.png)
+
+## A história
+
+Nossa, eu tinha um iPod há 20 anos! Agora comprei outro, só que tive muita dificuldade para conseguir colocar música nele. Foi daí que criei este aplicativo.
 
 ## O que ele faz
 
@@ -38,7 +40,11 @@ O visual é uma homenagem aos tocadores de música para computador de 2010. A ja
 
 Os outros modelos (Shuffle, Mini e Nano 1ª, 2ª e 6ª) não tocam vídeo.
 
-**E tem a sua cor.** Azul, rosa, roxo ou grafite.
+## Do seu jeito
+
+O aparelho pode ser **prata** ou **preto**, as cores do iPod Classic de 7ª geração. O fundo tem três temas: **Claro**, **Escuro** e **Midnight**. A janela se adapta a qualquer tamanho.
+
+![iMusic preto no tema Midnight](tela-midnight.png)
 
 ## Como usar
 
@@ -46,7 +52,7 @@ Os outros modelos (Shuffle, Mini e Nano 1ª, 2ª e 6ª) não tocam vídeo.
 2. Cole o link de uma música ou playlist.
 3. Confira a lista e aperte **Baixar**.
 
-Usa iTunes? Escolha a pasta `Adicionar Automaticamente ao iTunes` e tudo já entra na biblioteca.
+Usa iTunes? Escolha a pasta `Adicionar Automaticamente ao iTunes` e tudo já entra na biblioteca. O iMusic só coloca ali o arquivo pronto.
 
 O Windows pode mostrar um aviso na primeira vez, porque o programa não tem assinatura digital.
 
@@ -71,6 +77,6 @@ Projeto pessoal, sem ligação com a Apple, o YouTube ou outros programas de mes
 
 ## Créditos e licença
 
-Feito com [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Mutagen](https://github.com/quodlibet/mutagen), [FFmpeg](https://ffmpeg.org) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). As opções de download seguem o projeto [Download-Simply-Videos-From-YouTube](https://github.com/pH-7/Download-Simply-Videos-From-YouTube), de Pierre-Henry Soria (MIT). Fonte Open Sans (OFL).
+Feito com [yt-dlp](https://github.com/yt-dlp/yt-dlp), [Mutagen](https://github.com/quodlibet/mutagen), [FFmpeg](https://ffmpeg.org) e [QuickJS-ng](https://github.com/quickjs-ng/quickjs). As opções de download seguem o projeto [Download-Simply-Videos-From-YouTube](https://github.com/pH-7/Download-Simply-Videos-From-YouTube), de Pierre-Henry Soria (MIT). Fonte Figtree (OFL).
 
 Licença: GPL-3.0.
