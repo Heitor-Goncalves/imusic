@@ -67,7 +67,7 @@ IPODS = {
     "touch5": {"nome": "iPod Touch 5ª a 7ª", "larg": 1920, "alt": 1080, "perfil": "main", "nivel": "4.0", "kbps": 8000},
     "video": {"nome": "iPod Video 5ª", "larg": 320, "alt": 240, "perfil": "baseline", "nivel": "1.3", "kbps": 700},
 }
-VERSAO = "2.1.1"
+VERSAO = "2.1.2"
 logging.basicConfig(
     filename=DADOS / "imusic.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",
@@ -888,8 +888,9 @@ class App:
             # arrastados: o navegador regrava os originais, se a pessoa permitir; senao viram copias
             self.disco["destino"] = "navegador" if arrastado and pedido.get("regravar") else \
                 "copias" if arrastado else "originais"
+            self.disco["copias"] = False  # vira True se um original nao aceitar ser regravado
             if self.disco["destino"] == "copias":
-                self.pasta_final = Path(self.pasta) / "Corrigidas" / (sanitize_filename(g["nome"])[:120].strip(" .") or "Musicas")
+                self.pasta_final = self.pasta_das_copias(g)
                 try:
                     self.pasta_final.mkdir(parents=True, exist_ok=True)
                 except OSError:
@@ -900,8 +901,21 @@ class App:
             self.fase, self.erro = "baixando", ""
         threading.Thread(target=self._corrigir, args=(fila, g), daemon=True).start()
 
+    def pasta_das_copias(self, g):
+        return Path(self.pasta) / "Corrigidas" / (sanitize_filename(g["nome"])[:120].strip(" .") or "Musicas")
+
+    def salvar_copia(self, f, g, corrigida):
+        """O original esta bloqueado (somente leitura, aberto, mudou de lugar): a versao corrigida vira copia."""
+        nome = sanitize_filename(g["itens"][f["i"]]["nome"]) or corrigida.name
+        pasta = self.pasta_das_copias(g)
+        entregar(corrigida, pasta / nome)
+        with self.trava:
+            self.pasta_final, self.disco["copias"] = pasta, True
+        f.update(estado="pronto", pct=100, aviso="Salvei uma cópia")
+
     def _corrigir(self, fila, g):
         destino = self.disco["destino"]
+        temp = Path(tempfile.mkdtemp(prefix="imusic-"))
         for f in fila:
             if self.cancelar.is_set():
                 f.update(estado="cancelada")
@@ -909,23 +923,30 @@ class App:
             try:
                 it = g["itens"][f["i"]]
                 origem = Path(it["arquivo"])
-                # grava em uma copia ao lado e so entao troca, para nunca deixar o original pela metade
-                copia = origem.with_name(f".imusic-{secrets.token_hex(4)}{origem.suffix}")
-                try:
-                    shutil.copy2(origem, copia)
-                    self.etiquetar(copia, f)
-                    if destino == "copias":
-                        final = self.pasta_final / (sanitize_filename(it["nome"]) or copia.name)
-                        entregar(copia, final)
-                    else:
-                        os.replace(copia, origem)
-                finally:
-                    copia.unlink(missing_ok=True)
+                # corrige uma copia e so entao troca, para nunca deixar o original pela metade.
+                # copyfile, e nao copy2: a copia nao pode herdar o "somente leitura" do original
+                copia = temp / f"{f['i']}{origem.suffix}"
+                shutil.copyfile(origem, copia)
+                self.etiquetar(copia, f)
+                if destino == "copias":
+                    entregar(copia, self.pasta_final / (sanitize_filename(it["nome"]) or copia.name))
+                elif destino == "originais":
+                    try:
+                        if not os.access(origem, os.W_OK):
+                            raise PermissionError(errno.EACCES, "somente leitura", str(origem))
+                        entregar(copia, origem)
+                    except OSError as e:
+                        log.warning("original bloqueado, salvando copia: %s", e)
+                        self.salvar_copia(f, g, copia)
+                        continue
+                else:
+                    os.replace(copia, origem) if origem.parent.stat().st_dev == temp.stat().st_dev else shutil.copyfile(copia, origem)
                 f.update(estado="gravar" if destino == "navegador" else "pronto", pct=99 if destino == "navegador" else 100)
             except Exception as e:
                 log.exception("corrigir")
-                f.update(estado="erro", pct=0, aviso="Está aberto em outro programa" if isinstance(e, PermissionError)
+                f.update(estado="erro", pct=0, aviso="Sem permissão para gravar" if isinstance(e, PermissionError)
                          else "Não deu para corrigir")
+        shutil.rmtree(temp, ignore_errors=True)
         self.fechar_correcao()
 
     def fechar_correcao(self):
@@ -934,13 +955,28 @@ class App:
                 self.fase = "fim"
                 self.grupos[self.grupo]["feito"] = all(f["estado"] in ("pronto", "fora") for f in self.disco["faixas"])
 
-    def gravada(self, i, ok):
-        """O navegador avisa que regravou (ou nao) um arquivo arrastado."""
+    def gravada(self, i, ok, motivo=""):
+        """O navegador avisa que regravou (ou nao) um arquivo arrastado. Se nao deu, salva uma copia corrigida."""
         with self.trava:
-            for f in (self.disco or {}).get("faixas", []):
-                if f["i"] == i and f["estado"] == "gravar":
-                    f.update(estado="pronto" if ok else "erro", pct=100 if ok else 0,
-                             aviso="" if ok else "Não deu para regravar")
+            f = next((f for f in (self.disco or {}).get("faixas", []) if f["i"] == i and f["estado"] == "gravar"), None)
+            g = self.grupos[self.grupo] if f else None
+        if not f:
+            return
+        if ok:
+            f.update(estado="pronto", pct=100, aviso="")
+        else:
+            corrigida = Path(g["itens"][i]["arquivo"])
+            log.warning("o navegador nao regravou %s: %s", g["itens"][i]["nome"], str(motivo)[:300])
+            temp = Path(tempfile.mkdtemp(prefix="imusic-"))
+            try:
+                copia = temp / corrigida.name
+                shutil.copyfile(corrigida, copia)
+                self.salvar_copia(f, g, copia)
+            except Exception:
+                log.exception("copia da corrigida")
+                f.update(estado="erro", pct=0, aviso="Não deu para gravar")
+            finally:
+                shutil.rmtree(temp, ignore_errors=True)
         self.fechar_correcao()
 
     # ---- converter arquivos para iPod
@@ -1011,7 +1047,7 @@ class App:
                 converter_para_ipod(origem, saida, segundos, avancar, self.cancelar, modelo)
             elif origem.suffix.lower() in (".mp3", ".m4a"):
                 saida = temp / f"{f['i']}{origem.suffix.lower()}"
-                shutil.copy2(origem, saida)
+                shutil.copyfile(origem, saida)  # sem herdar o "somente leitura"
                 aviso = "Já servia, só copiei"
             else:
                 saida = temp / f"{f['i']}.m4a"
@@ -1358,7 +1394,7 @@ class Rotas(BaseHTTPRequestHandler):
             elif rota == "/ipod":
                 app.escolher_ipod(dados.get("modelo"))
             elif rota == "/gravada":
-                app.gravada(dados.get("i"), bool(dados.get("ok")))
+                app.gravada(dados.get("i"), bool(dados.get("ok")), dados.get("motivo", ""))
             elif rota == "/cancelar":
                 app.cancelar.set()
             elif rota == "/capa":

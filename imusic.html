@@ -400,13 +400,13 @@ function pintar(){
   }
   const p=ativas?soma/ativas/100:0;girar(baixando||S.fase==='fim'&&feitas&&!faltando?p:0);
   const coisa=n=>conv?(n===1?'arquivo':'arquivos'):tipo()!=='musica'&&!corr?(n===1?'vídeo':'vídeos'):(n===1?'música':'músicas');
-  $('resumo').textContent=baixando?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`:S.fase==='fim'&&feitas&&!faltando?'Tudo pronto':S.fase==='fim'&&feitas?(erros?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}, ${erros} com erro`:`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`):`${d.faixas.length} ${coisa(d.faixas.length)}`;
+  $('resumo').textContent=baixando?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`:S.fase==='fim'&&feitas&&!faltando?(d.copias?'Original bloqueado, salvei cópia':'Tudo pronto'):S.fase==='fim'&&feitas?(erros?`${feitas} de ${ativas} ${conv?'prontos':'prontas'}, ${erros} com erro`:`${feitas} de ${ativas} ${conv?'prontos':'prontas'}`):`${d.faixas.length} ${coisa(d.faixas.length)}`;
   const atual=d.faixas.find(f=>['baixando','convertendo','ipod','gravar'].includes(f.estado));
   $('v1').textContent=baixando?`${feitas+1>ativas?ativas:feitas+1} de ${ativas}${atual?': '+atual.titulo:''}`:conv?'Para '+$('modelo').selectedOptions[0].text:d.avulsas?'Músicas avulsas':[$('album').value,$('artista').value].filter(Boolean).join(' – ')||'Sem álbum';
   $('total').textContent=[`${marcadas} ${coisa(marcadas)}`,horas(segundos)].filter(Boolean).join(', ');
   $('todas').textContent=marcadas?'Desmarcar todas':'Marcar todas';$('todas').hidden=conv||baixando||S.fase==='fim';
   if(baixando)botao(Math.round(p*100)+'%',conv?'Convertendo':corr?'Corrigindo':'Baixando',true);
-  else if(S.fase==='fim'&&!faltando&&feitas)d.destino==='navegador'?botao('Pronto','tags gravadas',true):botao('Abrir','pasta',false,true);
+  else if(S.fase==='fim'&&!faltando&&feitas)d.destino==='navegador'&&!d.copias?botao('Pronto','tags gravadas',true):botao('Abrir','pasta',false,true);
   else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':conv?'Converter':corr?'Corrigir':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
 }
 function caber(){document.body.style.setProperty('--e',innerWidth<=760?.75:Math.max(.6,Math.min(1,(innerHeight-40)/680)))}
@@ -469,12 +469,12 @@ async function regravar(){
   gravando=true;
   try{
     for(const f of d.faixas.filter(f=>f.estado==='gravar')){
-      let ok=false;
+      let ok=false,motivo='';
       try{
         const h=raizes.arquivos.get(f.rel),r=await fetch(`/arquivo?t=${encodeURIComponent(T)}&i=${f.i}`);
-        if(r.ok&&h){const w=await h.createWritable();await r.body.pipeTo(w);ok=true}
-      }catch(e){console.warn(e)}
-      await api('/gravada',{i:f.i,ok});
+        if(r.ok&&h){const w=await h.createWritable();await r.body.pipeTo(w);ok=true}else motivo=r.ok?'sem acesso ao arquivo':'resposta '+r.status
+      }catch(e){motivo=`${e.name}: ${e.message}`}
+      await api('/gravada',{i:f.i,ok,motivo});
     }
   }finally{gravando=false}
 }
