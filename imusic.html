@@ -17,14 +17,15 @@ body[data-cor=preto] .aparelho{--c1:#4A4A4C;--c2:#242426;--aro:#636366;--luz:rgb
 *{box-sizing:border-box;margin:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{font:400 15px/1.45 "Figtree",system-ui,sans-serif;color:var(--texto);background:var(--fundo);display:grid;grid-template:minmax(0,1fr)/340px minmax(0,1fr);gap:24px;padding:20px 0 0 20px;min-width:320px}
+body{font:400 15px/1.45 "Figtree",system-ui,sans-serif;color:var(--texto);background:var(--fundo);display:grid;grid-template:minmax(0,1fr)/auto minmax(0,1fr);gap:24px;padding:20px 0 0 20px;min-width:320px}
 button,input,select{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none}
 button:disabled,input:disabled{cursor:not-allowed}
 :focus-visible{outline:3px solid #4C97F5;outline-offset:2px}
 
-/* aparelho */
-.aparelho{margin-bottom:20px;border-radius:36px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;min-height:0;color:var(--sobre);background:linear-gradient(105deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px var(--aro),inset 0 2px 0 var(--luz),0 8px 24px rgba(10,14,22,.24)}
+/* aparelho: sempre 340x680. Em janela maior sobra espaco em volta; em menor ele encolhe por inteiro (--e), sem deformar */
+.aparelho{width:340px;height:680px;flex:none;zoom:var(--e,1);border-radius:36px;padding:20px;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:12px;min-height:0;color:var(--sobre);background:linear-gradient(105deg,var(--c1),var(--c2));box-shadow:inset 0 0 0 1px var(--aro),inset 0 2px 0 var(--luz),0 8px 24px rgba(10,14,22,.24)}
+.suporte{display:flex;align-items:center;justify-content:center;padding-bottom:20px;min-height:0}
 .tela{width:100%;flex:none;border:6px solid #0E0F12;border-radius:16px;overflow:hidden;background:var(--tela);color:var(--texto)}
 .topo-tela{height:32px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;background:var(--barra);font-size:13px;font-weight:600;color:var(--suave)}
 .topo-tela b{font-weight:700;color:var(--texto)}
@@ -40,12 +41,12 @@ button:disabled,input:disabled{cursor:not-allowed}
 .visor b,.visor span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .visor b{font-weight:700}
 .visor span{color:var(--suave)}
-.disco-b{position:relative;--d:min(272px,calc(100vh - 460px));width:var(--d);height:var(--d);flex:none;display:grid;place-items:center}
+.disco-b{position:relative;--d:272px;width:var(--d);height:var(--d);flex:none;display:grid;place-items:center}
 .disco-b svg{position:absolute;inset:0;width:100%;height:100%;stroke:var(--traco);stroke-width:4;stroke-linecap:butt}
 .disco-b line{transition:stroke .3s}
 .disco-b .on{stroke:var(--aceso)}
 .cta{position:relative;width:67%;height:67%;border-radius:50%;background:var(--botao);border:1px solid var(--aro-b);box-shadow:0 6px 16px rgba(0,0,0,.24);display:grid;place-content:center;line-height:1.25;text-align:center}
-.cta b{font-size:clamp(18px,calc(var(--d)*.1),27px);font-weight:800}
+.cta b{font-size:27px;font-weight:800}
 .cta small{font-size:14px}
 .cta:hover:not(:disabled){border-color:var(--aceso);box-shadow:0 6px 16px rgba(0,0,0,.24),inset 0 0 0 2px var(--aceso)}
 .cta:active:not(:disabled){transform:scale(.97)}
@@ -166,39 +167,17 @@ footer{grid-row:5;min-height:44px;padding-right:20px;display:grid;grid-template-
   .dados .campo:nth-child(2){grid-column:1/-1}
   .dados #album{font-size:20px}
 }
-@media (max-width:980px){body{grid-template-columns:288px minmax(0,1fr);gap:16px}.disco-b{--d:min(240px,calc(100vh - 460px))}}
-/* janela baixa: o botao vira uma barra */
-@media (max-height:620px){
-  .capas,.disco-b svg{display:none}
-  body{padding-top:12px}
-  .aparelho{margin-bottom:12px;padding:12px;gap:8px;border-radius:28px;overflow:auto}
-  .topo-tela{display:none}
-  .op{min-height:38px}
-  .visor{min-height:48px;padding-block:4px}
-  .disco-b{width:100%;height:56px}
-  .cta{width:100%;height:100%;border-radius:28px;display:flex;align-items:center;justify-content:center;gap:8px}
-  .cta b{font-size:18px}
-}
-/* janela estreita: o aparelho deita em cima */
+@media (max-width:980px){body{gap:16px}}
+@media (max-height:620px){.capas{display:none}}
+/* janela estreita: o aparelho fica em pe em cima e a pagina inteira rola */
 @media (max-width:760px){
-  body{grid-template:auto minmax(0,1fr)/minmax(0,1fr);gap:8px;padding:12px 0 0 12px}
-  .aparelho{margin:0 12px 0 0;border-radius:28px;padding:12px;display:grid;grid-template-columns:minmax(0,1fr) 112px;gap:8px 12px;overflow:visible}
-  .tela{grid-row:1/3}
-  .topo-tela{display:flex;height:28px}
-  .menu{grid-template-columns:1fr 1fr}
-  .op{font-size:15px;min-height:40px}
-  .op svg{display:none}
-  .visor{min-height:48px;padding-block:4px}
-  .disco-b{--d:112px;width:112px;height:112px;place-self:center}
-  .disco-b svg{display:block}
-  .cta{width:76%;height:76%;border-radius:50%;display:grid;gap:0}
-  .cta b{font-size:16px}.cta small{font-size:11px}
-  .cores{flex-direction:row;gap:0}
-  .cores button{font-size:0;gap:0;width:44px;padding:0;justify-content:center}
-  #cancelar{padding:0 12px;font-size:14px}
-  main,.alto,.opcoes,.rola,footer{min-width:0}
+  html,body{height:auto}
+  body{min-height:100vh;grid-template:auto 1fr/minmax(0,1fr);gap:12px;padding:12px 0 0 12px}
+  .suporte{padding:0 12px 0 0}
+  .rola{overflow:visible;min-height:200px}
   .alto,.opcoes,.rola,footer{padding-right:12px}
   #aviso{margin-right:12px}
+  footer{position:sticky;bottom:0;z-index:3;background:var(--fundo)}
 }
 @media (max-width:520px){
   .alto{flex-wrap:wrap;gap:4px}#qual{flex:1 1 100%}
@@ -206,17 +185,12 @@ footer{grid-row:5;min-height:44px;padding-right:20px;display:grid;grid-template-
   .opcoes{gap:8px;padding-block:8px}
   .opcoes .campo,.opcoes .solta{flex:1 1 100%}
   .opcoes .seg label{flex:1;padding:0 8px}
-  /* aqui a pagina inteira rola, para a lista nao ficar espremida */
-  html,body{height:auto}
-  body{min-height:100vh;grid-template-rows:auto 1fr}
-  .rola{overflow:visible;min-height:200px}
-  footer{position:sticky;bottom:0;z-index:3;background:var(--fundo)}
 }
 @media (prefers-reduced-motion:reduce){*,*::before{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<section class="aparelho" aria-label="Controles">
+<div class="suporte"><section class="aparelho" aria-label="Controles">
   <div class="tela">
     <div class="topo-tela"><b>iMusic</b><span>by HTR</span></div>
     <div class="menu">
@@ -240,7 +214,7 @@ footer{grid-row:5;min-height:44px;padding-right:20px;display:grid;grid-template-
       <button type="button" data-c="preto" style="--p:#1F2126" aria-label="Preto">Preto</button>
     </div>
   </div>
-</section>
+</section></div>
 
 <main>
   <div class="alto">
@@ -435,6 +409,9 @@ function pintar(){
   else if(S.fase==='fim'&&!faltando&&feitas)d.destino==='navegador'?botao('Pronto','tags gravadas',true):botao('Abrir','pasta',false,true);
   else botao(S.fase==='fim'&&erros===faltando&&erros?'De novo':conv?'Converter':corr?'Corrigir':'Baixar',`${faltando} ${coisa(faltando)}`,!faltando);
 }
+function caber(){document.body.style.setProperty('--e',innerWidth<=760?.75:Math.max(.6,Math.min(1,(innerHeight-40)/680)))}
+addEventListener('resize',caber);caber();
+try{resizeTo(Math.min(1120,screen.availWidth),Math.min(760,screen.availHeight))}catch{} // abre sempre no tamanho do aparelho
 $('link').addEventListener('paste',()=>setTimeout(ler));
 $('link').addEventListener('change',ler);
 $('link').addEventListener('keydown',e=>{if(e.key==='Enter')ler()});

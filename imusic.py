@@ -67,7 +67,7 @@ IPODS = {
     "touch5": {"nome": "iPod Touch 5ª a 7ª", "larg": 1920, "alt": 1080, "perfil": "main", "nivel": "4.0", "kbps": 8000},
     "video": {"nome": "iPod Video 5ª", "larg": 320, "alt": 240, "perfil": "baseline", "nivel": "1.3", "kbps": 700},
 }
-VERSAO = "2.1.0"
+VERSAO = "2.1.1"
 logging.basicConfig(
     filename=DADOS / "imusic.log", encoding="utf-8", level=logging.INFO,
     format="%(asctime)s %(levelname)s %(message)s",

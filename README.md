@@ -42,7 +42,7 @@ Os outros modelos (Shuffle, Mini e Nano 1ª, 2ª e 6ª) não tocam vídeo.
 
 ## Do seu jeito
 
-O aparelho pode ser **prata** ou **preto**, as cores do iPod Classic de 7ª geração. O fundo tem três temas: **Claro**, **Escuro** e **Midnight**. A janela se adapta a qualquer tamanho.
+O aparelho pode ser **prata** ou **preto**, as cores do iPod Classic de 7ª geração. O fundo tem três temas: **Claro**, **Escuro** e **Midnight**. O aparelho mantém sempre a mesma proporção, seja qual for o tamanho da janela.
 
 ![iMusic preto no tema Midnight](tela-midnight.png)
 
